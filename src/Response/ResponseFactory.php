@@ -1,0 +1,131 @@
+<?php
+
+namespace Biin2013\LaravelApi\Response;
+
+use Biin2013\LaravelApi\Contracts\ResponseInterface;
+use Biin2013\LaravelApi\Concretes\JsonResponse;
+use Biin2013\LaravelApi\Concretes\XmlResponse;
+use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
+use Illuminate\Http\Response;
+
+/**
+ * Central factory behind the Resp facade and helper functions.
+ */
+class ResponseFactory
+{
+    public function __construct(
+        protected ErrorCodeRegistry $errors,
+    ) {
+    }
+
+    /**
+     * Build an envelope without rendering it.
+     */
+    public function envelope(
+        int $code,
+        ?string $message = null,
+        mixed $data = null,
+        ?int $httpStatus = null,
+    ): ApiResponse {
+        $successCode = (int) config('api.envelope.success_code', 0);
+
+        if ($message === null) {
+            $message = $code === $successCode
+                ? (string) config('api.envelope.success_message', 'ok')
+                : $this->errors->message($code);
+        }
+
+        if ($data === null) {
+            $data = config('api.envelope.empty_data', []);
+        }
+        $data = $this->normalizeData($data);
+
+        // A fixed status forces every response (success or failure) to the
+        // same HTTP status, so error categories are expressed by `code` only.
+        // Explicit statuses passed by callers are ignored in this mode.
+        $fixed = config('api.http_status.fixed');
+        if ($fixed !== null) {
+            $httpStatus = (int) $fixed;
+        } elseif ($httpStatus === null) {
+            $httpStatus = $code === $successCode
+                ? (int) config('api.http_status.success', 200)
+                : $this->errors->httpStatusFor($code);
+        }
+
+        return new ApiResponse($code, $message, $data, $httpStatus);
+    }
+
+    public function success(mixed $data = null, ?string $message = null, ?int $httpStatus = null): ApiResponse
+    {
+        return $this->envelope((int) config('api.envelope.success_code', 0), $message, $data, $httpStatus);
+    }
+
+    public function fail(int $code, ?string $message = null, mixed $data = null, ?int $httpStatus = null): ApiResponse
+    {
+        return $this->envelope($code, $message, $data, $httpStatus);
+    }
+
+    /**
+     * Render an envelope into an HTTP response using the configured renderer.
+     */
+    public function render(ApiResponse $response, ?string $format = null): Response
+    {
+        return $this->renderer($format)->render($response);
+    }
+
+    /**
+     * Success shortcut that renders directly.
+     */
+    public function ok(mixed $data = null, ?string $message = null): Response
+    {
+        return $this->render($this->success($data, $message));
+    }
+
+    /**
+     * Failure shortcut that renders directly.
+     */
+    public function error(int $code, ?string $message = null, mixed $data = null): Response
+    {
+        return $this->render($this->fail($code, $message, $data));
+    }
+
+    protected function renderer(?string $format = null): ResponseInterface
+    {
+        $format ??= (string) config('api.format', 'json');
+
+        return match ($format) {
+            'json', '' => new JsonResponse(),
+            'xml' => new XmlResponse(),
+            default => $this->resolveCustomRenderer($format),
+        };
+    }
+
+    protected function resolveCustomRenderer(string $format): ResponseInterface
+    {
+        // Allow a class name, a container binding, or a named binding api.renderer.<name>.
+        if (class_exists($format) && is_subclass_of($format, ResponseInterface::class)) {
+            return app($format);
+        }
+
+        $binding = 'api.renderer.' . $format;
+        if (app()->bound($binding)) {
+            return app($binding);
+        }
+
+        return new JsonResponse();
+    }
+
+    protected function normalizeData(mixed $data): array
+    {
+        if ($data === null) {
+            return [];
+        }
+        if (is_array($data)) {
+            return $data;
+        }
+        if (is_object($data) && method_exists($data, 'toArray')) {
+            return $data->toArray();
+        }
+        return ['value' => $data];
+    }
+}

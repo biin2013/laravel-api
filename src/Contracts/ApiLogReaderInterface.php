@@ -1,0 +1,19 @@
+<?php
+
+namespace Biin2013\LaravelApi\Contracts;
+
+use Biin2013\LaravelApi\Log\Queries\ApiLogQuery;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+
+interface ApiLogReaderInterface
+{
+    /**
+     * Query stored API logs with filters and pagination.
+     */
+    public function query(ApiLogQuery $query): LengthAwarePaginator;
+
+    /**
+     * Retrieve a single log record by trace id, or null when not found.
+     */
+    public function findByTrace(string $traceId): ?array;
+}

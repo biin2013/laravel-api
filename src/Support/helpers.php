@@ -1,0 +1,39 @@
+<?php
+
+use Biin2013\LaravelApi\Response\ApiResponse;
+use Biin2013\LaravelApi\Response\ResponseFactory;
+
+if (!function_exists('api_envelope')) {
+    function api_envelope(int $code, ?string $message = null, mixed $data = null, ?int $httpStatus = null): ApiResponse
+    {
+        return app(ResponseFactory::class)->envelope($code, $message, $data, $httpStatus);
+    }
+}
+
+if (!function_exists('api_success')) {
+    function api_success(mixed $data = null, ?string $message = null): ApiResponse
+    {
+        return app(ResponseFactory::class)->success($data, $message);
+    }
+}
+
+if (!function_exists('api_fail')) {
+    function api_fail(int $code, ?string $message = null, mixed $data = null): ApiResponse
+    {
+        return app(ResponseFactory::class)->fail($code, $message, $data);
+    }
+}
+
+if (!function_exists('api_ok')) {
+    function api_ok(mixed $data = null, ?string $message = null): Illuminate\Http\Response
+    {
+        return app(ResponseFactory::class)->ok($data, $message);
+    }
+}
+
+if (!function_exists('api_error')) {
+    function api_error(int $code, ?string $message = null, mixed $data = null): Illuminate\Http\Response
+    {
+        return app(ResponseFactory::class)->error($code, $message, $data);
+    }
+}

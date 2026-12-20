@@ -1,0 +1,242 @@
+# biin2013/laravel-api
+
+一个面向 Laravel 13 的基础 API 开发扩展包。安装后即可获得统一的 JSON/XML 响应、错误码注册表、基于 Sanctum 的 access_token 认证、API 日志和模块化插拔能力。业务项目只需安装本包，然后专注编写业务代码。
+
+## 要求
+
+- PHP 8.3+
+- Laravel 13
+- laravel/sanctum 4.x
+
+## 安装
+
+```bash
+composer require biin2013/laravel-api
+```
+
+本包使用 Laravel 包自动发现，`ApiServiceProvider` 与 `Resp` 门面别名会自动注册，无需手动配置。
+
+发布配置与迁移：
+
+```bash
+php artisan vendor:publish --tag=api-config
+php artisan vendor:publish --tag=api-migrations
+php artisan migrate
+```
+
+## 统一响应
+
+所有响应固定为三个字段，成功 `code` 为 0，失败为非 0：
+
+```json
+{ "code": 0, "message": "ok", "data": [] }
+```
+
+**所有响应的 HTTP 状态码恒为 200**，成功与错误类别完全由响应体的 `code` 区分。框架错误码复用标准 HTTP 状态码（未认证 `401`、校验失败 `422`、未找到 `404`、限流 `429`、服务端错误 `500` 等），业务码使用各模块自己的编号段。该策略由 `config/api.php` 的 `http_status.fixed`（默认 200）在响应工厂处统一强制。若需让 HTTP 状态跟随 code，将 `fixed` 设为 `null` 即可：框架码（400–599）直接作为 HTTP 状态，其余（含业务码）走 `default`。本包只管辖 1000 以内的框架码，1000+ 由各模块/业务自行注册，框架不预置其码段映射。
+
+常用状态码已定义为常量 `Biin2013\LaravelApi\Support\HttpStatus`，业务代码与配置均用它避免魔法数字：
+
+```php
+use Biin2013\LaravelApi\Support\HttpStatus;
+
+throw ApiException::of(HttpStatus::NOT_FOUND);            // code 404
+throw ApiException::of(HttpStatus::CONFLICT, '已存在');     // code 409，覆盖文案
+```
+
+> 注意：控制器 `handle()` 中直接返回的完整 `Response` 对象（如文件下载）会原样透传，不经过统一信封。这类响应不受 fixed 约束，由业务自行决定状态码。
+
+在 Controller 中使用门面或辅助函数：
+
+```php
+use Biin2013\LaravelApi\Facades\Resp;
+
+// 返回成功
+return Resp::ok(['id' => 1]);            // 直接返回 HTTP 响应
+return Resp::success(['id' => 1]);       // 返回 ApiResponse 值对象
+
+// 返回失败（message 自动取自错误码注册表）
+return Resp::error(10001);
+return Resp::fail(10001, '订单不存在');   // 临时覆盖消息
+```
+
+辅助函数：`api_ok()`、`api_error()`、`api_success()`、`api_fail()`、`api_envelope()`。
+
+字段与成功码在 `config/api.php` 的 `envelope` 中可配置。切换 XML 只需设置：
+
+```dotenv
+API_RESPONSE_FORMAT=xml
+```
+
+也可绑定自定义的 `ResponseInterface` 实现来支持多种格式。
+
+## Single Action Controller 基类
+
+业务控制器继承 `ApiController`，只需要实现 `handle()`，接收参数与响应封装由基类契约统一处理。
+
+```php
+use Biin2013\LaravelApi\Http\Controllers\ApiController;
+use Illuminate\Http\Request;
+
+final class ShowGoodsController extends ApiController
+{
+    public function handle(Request $request, string $id): array
+    {
+        // 只写业务逻辑；返回的数组会自动包装成标准响应
+        return ['id' => $id, 'name' => 'Keyboard'];
+    }
+}
+
+Route::get('/goods/{id}', ShowGoodsController::class);
+```
+
+请求 `/goods/1` 直接得到：
+
+```json
+{ "code": 0, "message": "ok", "data": { "id": "1", "name": "Keyboard" } }
+```
+
+`handle()` 的返回值处理规则：
+
+| 返回值 | 处理方式 |
+|---|---|
+| 数组 / 对象 / `null` / 标量 | 自动包装为成功响应（`data` 默认 `[]`） |
+| `Resp::success()` / `Resp::fail()` 的 `ApiResponse` | 按其中的 code/message/data 渲染 |
+| `response()->json()` 等 HTTP 响应 | 原样返回，不做二次包装 |
+| `Responsable` 对象 | 调用 `toResponse()` |
+
+抛出的任何异常（含 `ApiException`、校验失败）都会被转成标准错误结构，无需在控制器里 try/catch。
+
+基类还提供了 `success()`、`fail()`、`validate()` 三个辅助方法。参数接收支持：路由参数按名字注入、`Request`、容器里的服务、自动验证的 `FormRequest`，以及提供 `fromRequest(Request)` 静态方法的 DTO。
+
+### 扩展与替换控制器基类
+
+整个基类行为被抽象成一个契约 `ApiControllerContract`（默认实现 `DefaultApiController`），接收、调用、响应都在其中。`ApiController` 只是一层薄壳，`__invoke()` 委托给该契约。
+
+- **扩展某一步**：继承 `DefaultApiController` 覆盖 `resolveInput()` / `callHandle()` / `respond()`，再绑定回契约。
+- **整体替换**：实现 `ApiControllerContract::execute()` 并重新绑定，所有业务控制器的基类行为立即改变，路由和 `handle()` 无需改动：
+
+```php
+use Biin2013\LaravelApi\Contracts\ApiControllerContract;
+
+app()->bind(ApiControllerContract::class, MyApiController::class);
+```
+
+## 错误码
+
+- `0` 成功；框架码复用标准 HTTP 状态码（`400–599`，见 `HttpStatus`）；`1000+` 业务模块按段使用。
+- 同一 code 只能注册一次，重复注册会抛 `DuplicateCodeException`。
+- 错误消息可被覆盖，无需改 code。
+
+框架预置码：`400` Bad request、`401` Unauthenticated、`403` Forbidden、`404` Not found、`405` Method not allowed、`409` Conflict、`422` Validation failed、`429` Too many requests、`500` Internal server error。
+
+```php
+use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
+use Biin2013\LaravelApi\Support\HttpStatus;
+
+$registry = app(ErrorCodeRegistry::class);
+$registry->override(HttpStatus::FORBIDDEN, '没有访问权限');   // 覆盖框架消息
+```
+
+抛业务异常：
+
+```php
+use Biin2013\LaravelApi\Error\ApiException;
+
+throw ApiException::of(10001);                       // message 取注册表
+throw ApiException::of(10001, '订单不存在', ['id' => 9]);
+```
+
+导出全部错误码：
+
+```bash
+php artisan api:error-codes            # 表格
+php artisan api:error-codes --format=md
+php artisan api:error-codes --format=json
+```
+
+所有异常（业务异常、校验失败、认证失败、未知异常）都会被统一 Handler 收敛为标准结构，无需在 Controller 里手动 try/catch。
+
+## 认证（Sanctum）
+
+用户模型需要使用 `Laravel\Sanctum\HasApiTokens` trait。发放 token：
+
+```
+POST /auth/token          { email, password }
+POST /auth/token/refresh  (Bearer token)
+DELETE /auth/token        (Bearer token)
+```
+
+这三个端点分别是继承 `ApiController` 的单动作控制器（`IssueTokenController`、`RefreshTokenController`、`RevokeTokenController`），共用抽象基类 `AuthController`（位于 `src/Http/Controllers/`，注入 `TokenServiceInterface`）。
+
+有效时间由 `config/api.php` 的 `auth.token_ttl`（分钟）控制，设为 `null` 表示永不过期。返回值：
+
+```json
+{ "code": 0, "message": "token issued", "data": { "access_token": "...", "token_type": "Bearer", "expires_in": 120 } }
+```
+
+保护路由用 `auth:sanctum` 中间件。未认证（中间件拦截或控制器判空）统一返回 `code: 401`（消息 `Unauthenticated`，HTTP 状态仍为 200）。替换认证实现只需重新绑定 `TokenServiceInterface`。
+
+## API 日志
+
+`api.log` 中间件已自动加入 `api` 中间件组，记录 trace-id、method、path、ip、用户、脱敏后的请求体、业务 code、HTTP 状态、耗时与异常摘要。敏感字段、采样率、排除路径均在 `config/api.php` 的 `log` 段配置。
+
+内置两种存储驱动，由 `log.driver` 切换：
+
+- `database`（默认）：写入 `api_logs` 表，可用 `table` / `connection` 指定。
+- `file`：通过 Laravel 日志系统写入，`channel` 指定 Laravel 日志通道（默认 `daily`），`level` 指定 PSR-3 级别（默认 `info`）。每条记录是一行摘要，完整字段作为结构化上下文附带。
+
+**写入默认异步**：`log.async=true` 时，中间件把日志投递到队列任务 `WriteApiLogJob`，不阻塞请求；`log.queue.connection` / `log.queue.name` 可指定队列。设为 `false` 则同步直写。
+
+```php
+'log' => [
+    'driver' => 'database',
+    'channel' => 'daily',
+    'async' => true,
+    'queue' => ['connection' => null, 'name' => null],
+],
+```
+
+存储写入抽象为 `ApiLogWriterInterface`（Database/File 实现），写入入口 `ApiLoggerInterface` 由 `QueuedApiLogger`（异步）/ `SyncApiLogger`（同步）适配。实现 `ApiLogWriterInterface` 并重新绑定即可接入其它存储（ELK 等）。记得为队列任务启动 worker：`php artisan queue:work`。
+
+### 日志读取与查询
+
+内置读取能力，可按 **api 名称**、**日期范围**、业务 code、trace_id 过滤并分页。读取实现与写入驱动自动匹配：
+
+- `log.driver=database`：`DatabaseApiLogReader` 查询 `api_logs` 表。
+- `log.driver=file`：`FileApiLogReader` 解析 `log.channel` 对应的 Laravel 日志文件（支持 `single` / `daily`），复用相同的过滤、分页和 `findByTrace` 能力。
+- 服务：注入 `ApiLogReaderInterface`，调用 `query(ApiLogQuery $query)` 或 `findByTrace($id)`；自定义实现实现该契约后重新绑定即可。
+- HTTP 端点：`GET /api_logs`，支持 query 参数 `api`、`date_from`、`date_to`、`code`、`trace_id`、`per_page`、`page`。默认带 `auth:sanctum` 保护，可在 `api.log_read` 配置开关、路径、中间件与分页上限。
+
+```bash
+curl -H 'Authorization: Bearer <token>' \
+  'http://your-app/api_logs?api=goods&date_from=2026-12-18&date_to=2026-12-19&per_page=20'
+```
+
+api 名称取路由名（优先）或 URI 模板（如 `goods/{id}`），由中间件自动记录到日志表的 `api` 字段。已有项目运行 `php artisan migrate` 会通过增量迁移补上该列。
+
+## 模块化（独立 Composer 包）
+
+每个业务是一个独立 Composer 包，通过自身的自动发现 Provider 向 `ModuleManager` 注册。生成骨架：
+
+```bash
+php artisan api:module:make Order 10000          # 默认 count=1000：码段 10000–10999
+php artisan api:module:make Order 10000 500      # 显式指定码段数量：码段 10000–10499
+```
+
+`start` 为必填参数，表示模块错误码的起始编号，必须不低于 `config('api.php')` 中 `error_segments.module_start`（默认 1000）；`count` 可选，表示码段包含的错误码数量，默认为 1000，必须为正整数。命令据此写入模块的 `codeRange()`，结束编号为 `start + count - 1`。
+
+模块实现 `ModuleInterface`，声明 `name()`、`codeRange()`、`register()`、`boot()`。模块之间码段不允许重叠，否则启动即报错。`composer require` 即启用，`composer remove` 即卸载。
+
+也可在 `config/api.php` 的 `modules` 数组中直接列出模块类名进行注册。
+
+## 测试
+
+```bash
+composer test
+```
+
+使用 PHPUnit 12 + Orchestra Testbench。
+
+## License
+
+MIT
