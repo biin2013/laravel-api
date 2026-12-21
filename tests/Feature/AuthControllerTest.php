@@ -89,4 +89,46 @@ class AuthControllerTest extends TestCase
         $this->postJson('/test-auth/refresh')->assertOk()->assertJson(['code' => 401]);
         $this->deleteJson('/test-auth/revoke')->assertOk()->assertJson(['code' => 401]);
     }
+
+    public function test_builtin_auth_messages_follow_current_locale(): void
+    {
+        $this->app->setLocale('zh_CN');
+
+        $user = $this->createStub(Authenticatable::class);
+        $tokens = $this->createStub(TokenServiceInterface::class);
+        $tokens->method('issue')->willReturn(['access_token' => 't']);
+        $tokens->method('refresh')->willReturn(['access_token' => 't']);
+        $this->app->instance(TokenServiceInterface::class, $tokens);
+
+        Auth::shouldReceive('attempt')->once()->andReturn(false);
+        $this->postJson('/test-auth/token', ['email' => 'a@b.c', 'password' => 'bad'])
+            ->assertOk()
+            ->assertJson(['code' => 401, 'message' => '凭证错误']);
+
+        Auth::shouldReceive('attempt')->once()->andReturn(true);
+        Auth::shouldReceive('user')->andReturn($user);
+        Auth::shouldReceive('userResolver')->andReturn(fn () => $user);
+
+        $this->postJson('/test-auth/token', ['email' => 'a@b.c', 'password' => 'secret'])
+            ->assertOk()
+            ->assertJson(['code' => 0, 'message' => '令牌已签发']);
+
+        $this->postJson('/test-auth/refresh')
+            ->assertOk()
+            ->assertJson(['code' => 0, 'message' => '令牌已刷新']);
+
+        $this->deleteJson('/test-auth/revoke')
+            ->assertOk()
+            ->assertJson(['code' => 0, 'message' => '令牌已吊销']);
+    }
+
+    public function test_builtin_auth_messages_fall_back_to_english_for_invalid_credentials(): void
+    {
+        $this->app->setLocale('en');
+
+        Auth::shouldReceive('attempt')->once()->andReturn(false);
+        $this->postJson('/test-auth/token', ['email' => 'a@b.c', 'password' => 'bad'])
+            ->assertOk()
+            ->assertJson(['code' => 401, 'message' => 'Invalid credentials']);
+    }
 }

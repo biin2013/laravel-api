@@ -53,7 +53,12 @@ class Handler
             $data = ['errors' => $e->errors()];
             $message = $this->firstValidationMessage($e);
         } else {
-            $message = $this->exposeDetails() ? $e->getMessage() : null;
+            // Mapped exceptions (401/404/403/...) use the localized registry
+            // message even in debug mode. Only truly unmapped throwables leak
+            // their raw message, which is a developer detail, not an API text.
+            $message = $this->exposeDetails() && !$this->isMappedException($e, $map)
+                ? $e->getMessage()
+                : null;
         }
 
         return [$code, $message, $data, $this->statusFor($e)];
@@ -67,6 +72,23 @@ class Handler
             }
         }
         return (int) config('api.exception_map.' . Throwable::class, HttpStatus::INTERNAL_SERVER_ERROR);
+    }
+
+    /**
+     * Whether the exception matched an explicit entry in exception_map
+     * (the Throwable fallback does not count).
+     */
+    protected function isMappedException(Throwable $e, array $map): bool
+    {
+        foreach ($map as $class => $code) {
+            if ($class === Throwable::class) {
+                continue;
+            }
+            if (is_a($e, (string) $class)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected function statusFor(Throwable $e): ?int

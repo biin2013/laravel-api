@@ -21,6 +21,6 @@ class RevokeTokenController extends AuthController
 
         $this->tokens->revoke($user);
 
-        return $this->success([], 'token revoked');
+        return $this->success([], 'api::messages.token_revoked');
     }
 }

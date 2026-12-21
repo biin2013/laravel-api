@@ -19,6 +19,6 @@ class RefreshTokenController extends AuthController
             throw ApiException::of(HttpStatus::UNAUTHORIZED);
         }
 
-        return $this->success($this->tokens->refresh($user), 'token refreshed');
+        return $this->success($this->tokens->refresh($user), 'api::messages.token_refreshed');
     }
 }

@@ -48,7 +48,7 @@ class LoginRouteMissingTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJsonPath('code', 401)
-            ->assertJsonPath('message', 'Unauthenticated.');
+            ->assertJsonPath('message', 'Unauthenticated');
     }
 
     public function test_force_json_middleware_is_registered_in_api_group(): void

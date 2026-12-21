@@ -172,6 +172,8 @@ Resp::fail(403);                       // message: Forbidden
 - 校验失败（422）的 `data.errors` 由 Laravel 验证器按当前语言生成，本包不做二次翻译。
 - 如需关闭翻译解析（返回原始定义），设置 `config('api.localization.enabled')` 为 `false` 或 `API_LOCALIZATION_ENABLED=false`。
 - `php artisan api:error-codes` 导出的文案同样按当前 locale 解析。
+- 已在 `exception_map` 中映射的异常（如 401/403/404）即使 `APP_DEBUG=true` 也使用本地化文案，不会返回 Laravel 的英文异常原文；只有未映射的异常在 debug 模式才暴露原文。
+- 改了 `.env` 的 `APP_LOCALE` 后若启用了配置缓存，需执行 `php artisan config:clear`。若之前发布过 `api-config`，请把其中 `errors` 的旧英文字符串改成 `api::errors.*` 翻译键。
 
 抛业务异常：
 
@@ -204,7 +206,7 @@ DELETE /auth/token        (Bearer token)
 
 这三个端点分别是继承 `ApiController` 的单动作控制器（`IssueTokenController`、`RefreshTokenController`、`RevokeTokenController`），共用抽象基类 `AuthController`（位于 `src/Http/Controllers/`，注入 `TokenServiceInterface`）。
 
-有效时间由 `config/api.php` 的 `auth.token_ttl`（分钟）控制，设为 `null` 表示永不过期。返回值：
+有效时间由 `config/api.php` 的 `auth.token_ttl`（分钟）控制，设为 `null` 表示永不过期。返回值（下列认证消息均为翻译键，随 `app.locale` 切换，英文保持原文，zh_CN 分别为「令牌已签发 / 令牌已刷新 / 令牌已吊销」，凭证错误为「凭证错误」）：
 
 ```json
 { "code": 0, "message": "token issued", "data": { "access_token": "...", "token_type": "Bearer", "expires_in": 120 } }

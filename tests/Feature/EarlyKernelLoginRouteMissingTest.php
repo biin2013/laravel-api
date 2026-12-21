@@ -54,6 +54,6 @@ class EarlyKernelLoginRouteMissingTest extends TestCase
         $this->call('GET', '/api_logs')
             ->assertStatus(200)
             ->assertJsonPath('code', 401)
-            ->assertJsonPath('message', 'Unauthenticated.');
+            ->assertJsonPath('message', 'Unauthenticated');
     }
 }

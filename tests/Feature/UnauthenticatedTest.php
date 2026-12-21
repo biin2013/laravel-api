@@ -48,9 +48,19 @@ class UnauthenticatedTest extends TestCase
 
         $response->assertStatus(200) // fixed HTTP status policy; business code carries the error
             ->assertJsonPath('code', 401)
-            ->assertJsonPath('message', 'Unauthenticated.')
+            ->assertJsonPath('message', 'Unauthenticated')
             ->assertJsonPath('data', []);
         $this->assertNull($response->headers->get('Location'));
+    }
+
+    public function test_unauthenticated_message_follows_the_application_locale(): void
+    {
+        $this->app->setLocale('zh_CN');
+
+        $this->call('GET', '/api_logs')
+            ->assertStatus(200)
+            ->assertJsonPath('code', 401)
+            ->assertJsonPath('message', '未认证');
     }
 
     public function test_builtin_auth_routes_return_401_envelope_without_accept_header(): void
