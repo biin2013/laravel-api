@@ -174,7 +174,7 @@ DELETE /auth/token        (Bearer token)
 { "code": 0, "message": "token issued", "data": { "access_token": "...", "token_type": "Bearer", "expires_in": 120 } }
 ```
 
-保护路由用 `auth:sanctum` 中间件。未认证（中间件拦截或控制器判空）统一返回 `code: 401`（消息 `Unauthenticated`，HTTP 状态仍为 200）。**任何 API 路由（`api` 中间件组、`auth:sanctum`、或 `Accept: application/json`）在缺少/无效 token 时都不会跳转到 `login` 页面**——客户端无需发送 `Accept: application/json` 也能拿到标准 401 信封。不在上述范围内的自定义 API 路径可用 `auth.api_paths` 声明，同样会得到标准信封。替换认证实现只需重新绑定 `TokenServiceInterface`。
+保护路由用 `auth:sanctum` 中间件。未认证（中间件拦截或控制器判空）统一返回 `code: 401`（消息 `Unauthenticated`，HTTP 状态仍为 200）。**任何 API 路由（`api` 中间件组、`auth:sanctum`、或 `Accept: application/json`）在缺少/无效 token 时都不会跳转到 `login` 页面**——客户端无需发送 `Accept: application/json` 也能拿到标准 401 信封。`api` 组会在认证前由 `auth.force_json`（默认开启）标记为 JSON 请求，因此即使宿主配置了 `redirectGuestsTo('login')` 却没有 `login` 路由，也不会因解析跳转而抛出 500。不在上述范围内的自定义 API 路径可用 `auth.api_paths` 声明。替换认证实现只需重新绑定 `TokenServiceInterface`。
 
 ## API 日志
 

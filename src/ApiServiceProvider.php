@@ -20,6 +20,7 @@ use Biin2013\LaravelApi\Contracts\ResponseInterface;
 use Biin2013\LaravelApi\Contracts\TokenServiceInterface;
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
 use Biin2013\LaravelApi\Error\Handler as ApiHandler;
+use Biin2013\LaravelApi\Http\Middleware\ForceJsonRequest;
 use Biin2013\LaravelApi\Log\ApiLogMiddleware;
 use Biin2013\LaravelApi\Module\ModuleManager;
 use Biin2013\LaravelApi\Response\ResponseFactory;
@@ -144,9 +145,46 @@ class ApiServiceProvider extends ServiceProvider
         $router = $this->app->make(\Illuminate\Routing\Router::class);
         $router->aliasMiddleware('api.log', ApiLogMiddleware::class);
 
+        // Force JSON negotiation at the top of the api group. This must run
+        // before route middleware (auth:sanctum) so the Authenticate middleware
+        // never resolves a "login" redirect while building the exception.
+        if (config('api.auth.force_json', true)) {
+            $this->prependToApiGroup(ForceJsonRequest::class);
+        }
+
         if (config('api.log.enabled', true)) {
             $router->pushMiddlewareToGroup('api', ApiLogMiddleware::class);
         }
+    }
+
+    /**
+     * Prepend a middleware to the api group regardless of when the HTTP Kernel
+     * is resolved. The Kernel owns the middleware groups and re-syncs them to
+     * the Router every time they change, so we always mutate the Kernel (never
+     * the Router directly):
+     *
+     * - In a real app the Kernel is resolved before providers boot, so we can
+     *   prepend immediately.
+     * - In Testbench (and other late-resolve boot flows) the Kernel is resolved
+     *   after boot, so an afterResolving hook applies the change once it exists.
+     *
+     * Both paths are idempotent because prepend deduplicates.
+     */
+    protected function prependToApiGroup(string $middleware): void
+    {
+        $kernelContract = \Illuminate\Contracts\Http\Kernel::class;
+
+        if ($this->app->resolved($kernelContract)) {
+            $this->app->make($kernelContract)->prependMiddlewareToGroup('api', $middleware);
+            return;
+        }
+
+        $this->app->afterResolving(
+            \Illuminate\Contracts\Http\Kernel::class,
+            function ($resolvedKernel) use ($middleware): void {
+                $resolvedKernel->prependMiddlewareToGroup('api', $middleware);
+            }
+        );
     }
 
     /**

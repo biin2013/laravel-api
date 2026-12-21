@@ -129,6 +129,16 @@ return [
         'abilities' => ['*'],
 
         /*
+         * Mark requests in the `api` middleware group as JSON requests before
+         * authentication runs. This prevents Laravel from resolving the host
+         * app's "login" redirect while building the AuthenticationException —
+         * which otherwise throws RouteNotFoundException (500) on API apps that
+         * have no login route. Keep enabled unless you deliberately want the
+         * web-style redirect behaviour on your api routes.
+         */
+        'force_json' => true,
+
+        /*
          * Additional path patterns (relative to the root, no leading slash)
          * that must always receive the standard error envelope rather than a
          * redirect to the host application's "login" route. Routes in the
