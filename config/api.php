@@ -127,6 +127,17 @@ return [
         'token_name' => 'api-token',
         'token_ttl' => 120,
         'abilities' => ['*'],
+
+        /*
+         * Additional path patterns (relative to the root, no leading slash)
+         * that must always receive the standard error envelope rather than a
+         * redirect to the host application's "login" route. Routes in the
+         * `api` middleware group, routes using `auth:sanctum`, routes under
+         * `route_prefix` / `api/*`, and JSON-expecting requests are already
+         * detected automatically; use this for anything else.
+         */
+        'api_paths' => [],
+
         'routes' => [
             'issue'   => true,
             'refresh' => true,

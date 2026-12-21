@@ -173,8 +173,45 @@ class ApiServiceProvider extends ServiceProvider
 
     protected function wantsApi($request): bool
     {
+        if ($request->expectsJson()) {
+            return true;
+        }
+
+        // Any route belonging to the api middleware group, or guarded by
+        // Sanctum, is an API route regardless of the Accept header. This is
+        // the most reliable signal because it follows the host app's own
+        // routing intent rather than guessing from the URL.
+        $route = $request->route();
+        if ($route instanceof \Illuminate\Routing\Route) {
+            foreach ($route->gatherMiddleware() as $middleware) {
+                if ($middleware === 'api' || $middleware === 'auth:sanctum') {
+                    return true;
+                }
+            }
+        }
+
         $prefix = trim((string) config('api.auth.route_prefix', 'auth'), '/');
-        return $request->is($prefix . '/*') || $request->is('api/*') || $request->expectsJson();
+        $logRoute = trim((string) config('api.log_read.route', 'api_logs'), '/');
+
+        $patterns = array_filter([
+            $prefix !== '' ? $prefix . '/*' : null,
+            'api/*',
+            $logRoute !== '' ? $logRoute : null,
+        ]);
+
+        // Host applications may declare additional API path patterns that
+        // should always receive the standard envelope instead of a redirect.
+        foreach ((array) config('api.auth.api_paths', []) as $pattern) {
+            $patterns[] = ltrim((string) $pattern, '/');
+        }
+
+        foreach ($patterns as $pattern) {
+            if ($request->is($pattern)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function loadRoutes(): void
