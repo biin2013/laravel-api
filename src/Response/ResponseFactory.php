@@ -6,6 +6,7 @@ use Biin2013\LaravelApi\Contracts\ResponseInterface;
 use Biin2013\LaravelApi\Concretes\JsonResponse;
 use Biin2013\LaravelApi\Concretes\XmlResponse;
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
+use Biin2013\LaravelApi\Support\MessageTranslator;
 use Illuminate\Http\Response;
 
 /**
@@ -15,6 +16,7 @@ class ResponseFactory
 {
     public function __construct(
         protected ErrorCodeRegistry $errors,
+        protected ?MessageTranslator $translator = null,
     ) {
     }
 
@@ -23,17 +25,23 @@ class ResponseFactory
      */
     public function envelope(
         int $code,
-        ?string $message = null,
+        string|array|null $message = null,
         mixed $data = null,
         ?int $httpStatus = null,
     ): ApiResponse {
         $successCode = (int) config('api.envelope.success_code', 0);
 
         if ($message === null) {
+            $success = config('api.envelope.success_message', 'ok');
+            $successMessage = is_string($success) || is_array($success) ? $success : 'ok';
             $message = $code === $successCode
-                ? (string) config('api.envelope.success_message', 'ok')
-                : $this->errors->message($code);
+                ? $successMessage
+                : ($this->errors->definition($code) ?? $successMessage);
         }
+
+        // Translation keys and locale => message arrays are accepted for both
+        // configured and caller-supplied messages. Plain strings pass through.
+        $message = $this->translator()->translate($message);
 
         if ($data === null) {
             $data = config('api.envelope.empty_data', []);
@@ -55,12 +63,12 @@ class ResponseFactory
         return new ApiResponse($code, $message, $data, $httpStatus);
     }
 
-    public function success(mixed $data = null, ?string $message = null, ?int $httpStatus = null): ApiResponse
+    public function success(mixed $data = null, string|array|null $message = null, ?int $httpStatus = null): ApiResponse
     {
         return $this->envelope((int) config('api.envelope.success_code', 0), $message, $data, $httpStatus);
     }
 
-    public function fail(int $code, ?string $message = null, mixed $data = null, ?int $httpStatus = null): ApiResponse
+    public function fail(int $code, string|array|null $message = null, mixed $data = null, ?int $httpStatus = null): ApiResponse
     {
         return $this->envelope($code, $message, $data, $httpStatus);
     }
@@ -76,7 +84,7 @@ class ResponseFactory
     /**
      * Success shortcut that renders directly.
      */
-    public function ok(mixed $data = null, ?string $message = null): Response
+    public function ok(mixed $data = null, string|array|null $message = null): Response
     {
         return $this->render($this->success($data, $message));
     }
@@ -84,7 +92,7 @@ class ResponseFactory
     /**
      * Failure shortcut that renders directly.
      */
-    public function error(int $code, ?string $message = null, mixed $data = null): Response
+    public function error(int $code, string|array|null $message = null, mixed $data = null): Response
     {
         return $this->render($this->fail($code, $message, $data));
     }
@@ -113,6 +121,11 @@ class ResponseFactory
         }
 
         return new JsonResponse();
+    }
+
+    protected function translator(): MessageTranslator
+    {
+        return $this->translator ??= app(MessageTranslator::class);
     }
 
     protected function normalizeData(mixed $data): array

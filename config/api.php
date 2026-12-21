@@ -29,8 +29,25 @@ return [
         'message_field' => 'message',
         'data_field'    => 'data',
         'success_code'  => 0,
-        'success_message' => 'ok',
+        'success_message' => 'api::messages.success',
         'empty_data'    => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Message localization
+    |--------------------------------------------------------------------------
+    |
+    | Registry messages and the success message are resolved through Laravel's
+    | translator using the current application locale (app.locale, or a locale
+    | set at runtime with App::setLocale()). Translation keys such as
+    | `api::errors.403` and locale => message arrays are both supported. Plain
+    | strings are returned verbatim. Set this to false to disable lookups and
+    | return message definitions exactly as configured.
+    |
+    */
+    'localization' => [
+        'enabled' => env('API_LOCALIZATION_ENABLED', true),
     ],
 
     /*
@@ -78,21 +95,23 @@ return [
     |--------------------------------------------------------------------------
     |
     | Registered into the registry at boot. Framework codes are standard HTTP
-    | status codes (see HttpStatus constants); messages can be overridden by a
-    | host app or module via ErrorCodeRegistry::override() without changing
-    | the numeric code.
+    | status codes (see HttpStatus constants); messages are translation keys
+    | resolved by the current locale. They can be overridden by a host app or
+    | module via ErrorCodeRegistry::override() without changing the numeric
+    | code. Publish the bundled strings with --tag=api-translations to edit
+    | them in lang/vendor/api/{locale}/{errors,messages}.php.
     |
     */
     'errors' => [
-        HttpStatus::BAD_REQUEST          => 'Bad request',
-        HttpStatus::UNAUTHORIZED         => 'Unauthenticated',
-        HttpStatus::FORBIDDEN            => 'Forbidden',
-        HttpStatus::NOT_FOUND            => 'Not found',
-        HttpStatus::METHOD_NOT_ALLOWED   => 'Method not allowed',
-        HttpStatus::CONFLICT             => 'Conflict',
-        HttpStatus::UNPROCESSABLE_ENTITY => 'Validation failed',
-        HttpStatus::TOO_MANY_REQUESTS    => 'Too many requests',
-        HttpStatus::INTERNAL_SERVER_ERROR => 'Internal server error',
+        HttpStatus::BAD_REQUEST          => 'api::errors.400',
+        HttpStatus::UNAUTHORIZED         => 'api::errors.401',
+        HttpStatus::FORBIDDEN            => 'api::errors.403',
+        HttpStatus::NOT_FOUND            => 'api::errors.404',
+        HttpStatus::METHOD_NOT_ALLOWED   => 'api::errors.405',
+        HttpStatus::CONFLICT             => 'api::errors.409',
+        HttpStatus::UNPROCESSABLE_ENTITY => 'api::errors.422',
+        HttpStatus::TOO_MANY_REQUESTS    => 'api::errors.429',
+        HttpStatus::INTERNAL_SERVER_ERROR => 'api::errors.500',
     ],
 
     /*

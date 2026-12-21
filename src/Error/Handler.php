@@ -30,14 +30,16 @@ class Handler
     }
 
     /**
-     * @return array{0: int, 1: ?string, 2: array, 3: ?int}
+     * @return array{0: int, 1: string|array|null, 2: array, 3: ?int}
      */
     protected function resolve(Throwable $e): array
     {
         if ($e instanceof ApiException) {
+            $definition = $e->messageDefinition();
+
             return [
                 $e->errorCode(),
-                $e->getMessage() !== '' ? $e->getMessage() : null,
+                $definition === null || $definition === '' ? null : $definition,
                 $e->payload(),
                 $e->status(),
             ];

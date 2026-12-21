@@ -21,6 +21,7 @@ composer require biin2013/laravel-api
 ```bash
 php artisan vendor:publish --tag=api-config
 php artisan vendor:publish --tag=api-migrations
+php artisan vendor:publish --tag=api-translations   # 如需修改内置错误文案
 php artisan migrate
 ```
 
@@ -127,15 +128,50 @@ app()->bind(ApiControllerContract::class, MyApiController::class);
 - 同一 code 只能注册一次，重复注册会抛 `DuplicateCodeException`。
 - 错误消息可被覆盖，无需改 code。
 
-框架预置码：`400` Bad request、`401` Unauthenticated、`403` Forbidden、`404` Not found、`405` Method not allowed、`409` Conflict、`422` Validation failed、`429` Too many requests、`500` Internal server error。
+框架预置码：`400`、`401`、`403`、`404`、`405`、`409`、`422`、`429`、`500`，文案由语言包提供（内置 `en` / `zh_CN`）。
 
 ```php
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
 use Biin2013\LaravelApi\Support\HttpStatus;
 
 $registry = app(ErrorCodeRegistry::class);
-$registry->override(HttpStatus::FORBIDDEN, '没有访问权限');   // 覆盖框架消息
+$registry->override(HttpStatus::FORBIDDEN, '没有访问权限');   // 覆盖框架消息（纯字符串，所有语言一致）
+$registry->override(HttpStatus::FORBIDDEN, 'api::errors.403'); // 改为翻译键，跟随当前语言
 ```
+
+### 多语言错误消息
+
+响应中的 `message` 默认通过 Laravel 的翻译器解析，语言直接取当前应用 locale：启动时来自 `config('app.locale')` / `app.fallback_locale`，运行中可用 `App::setLocale()` 切换（例如在自己的中间件里根据请求设置）。无需为本包额外配置语言。
+
+消息定义支持三种写法：
+
+```php
+// 1. 翻译键（推荐）：解析当前 locale 的 api 命名空间语言包
+$registry->override(10001, 'api::errors.order_not_found');
+
+// 2. 按语言定义：直接给出各语言文案
+$registry->override(10001, ['en' => 'Order not found', 'zh_CN' => '订单不存在']);
+
+// 3. 纯字符串：原样返回，兼容旧配置
+$registry->override(10001, '订单不存在');
+```
+
+```php
+App::setLocale('zh_CN');
+Resp::fail(403);                       // message: 禁止访问
+Resp::success();                       // message: 成功
+Resp::fail(10001, 'api::errors.403');  // 显式传翻译键也会解析
+
+App::setLocale('en');
+Resp::fail(403);                       // message: Forbidden
+```
+
+- 内置语言包：`lang/en/{errors,messages}.php`、`lang/zh_CN/{errors,messages}.php`，分别对应 `api::errors.*` 与 `api::messages.success`。
+- 发布后用 `lang/vendor/api/{locale}/errors.php` 和 `messages.php` 覆盖/新增语言，键规则不变。
+- `zh-CN` 与 `zh_CN` 可互通；当前语言缺少译文时走 Laravel 的 fallback locale。
+- 校验失败（422）的 `data.errors` 由 Laravel 验证器按当前语言生成，本包不做二次翻译。
+- 如需关闭翻译解析（返回原始定义），设置 `config('api.localization.enabled')` 为 `false` 或 `API_LOCALIZATION_ENABLED=false`。
+- `php artisan api:error-codes` 导出的文案同样按当前 locale 解析。
 
 抛业务异常：
 
@@ -226,6 +262,15 @@ php artisan api:module:make Order 10000 500      # 显式指定码段数量：�
 `start` 为必填参数，表示模块错误码的起始编号，必须不低于 `config('api.php')` 中 `error_segments.module_start`（默认 1000）；`count` 可选，表示码段包含的错误码数量，默认为 1000，必须为正整数。命令据此写入模块的 `codeRange()`，结束编号为 `start + count - 1`。
 
 模块实现 `ModuleInterface`，声明 `name()`、`codeRange()`、`register()`、`boot()`。模块之间码段不允许重叠，否则启动即报错。`composer require` 即启用，`composer remove` 即卸载。
+
+模块自己的多语言：骨架默认生成 `lang/{en,zh_CN}/errors.php`，Provider 以模块名（如 `order`）注册翻译命名空间，注册错误码时直接传翻译键即可：
+
+```php
+$manager->registerCode($this->name(), 10001, 'order::errors.not_found');
+// 或：$manager->registerCode($this->name(), 10001, ['en' => 'Order not found', 'zh_CN' => '订单不存在']);
+```
+
+消息会按应用 locale 自动切换；宿主可用 `php artisan vendor:publish --tag=order-translations` 修改文案。详见 `docs/开发使用说明.md` 第 11.7 节。
 
 也可在 `config/api.php` 的 `modules` 数组中直接列出模块类名进行注册。
 

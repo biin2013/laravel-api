@@ -41,7 +41,14 @@ class MakeModuleCommandTest extends TestCase
         $module = file_get_contents($this->tmp . '/laravel-api-module-order/src/OrderModule.php');
 
         $this->assertStringContainsString("return ['start' => 10000, 'end' => 10999];", $module);
-        $this->assertStringContainsString("registerCode(\$this->name(), 10000, 'Order operation failed');", $module);
+        $this->assertStringContainsString("registerCode(\$this->name(), 10000, 'order::errors.operation_failed');", $module);
+
+        $provider = file_get_contents($this->tmp . '/laravel-api-module-order/src/Providers/OrderModuleServiceProvider.php');
+        $this->assertStringContainsString("loadTranslationsFrom(__DIR__ . '/../../lang', 'order')", $provider);
+        $this->assertStringContainsString("lang_path('vendor/order')", $provider);
+
+        $this->assertStringContainsString("'operation_failed' => 'Order operation failed'", file_get_contents($this->tmp . '/laravel-api-module-order/lang/en/errors.php'));
+        $this->assertStringContainsString("'operation_failed' => 'Order 操作失败'", file_get_contents($this->tmp . '/laravel-api-module-order/lang/zh_CN/errors.php'));
     }
 
     public function test_explicit_count_is_used(): void

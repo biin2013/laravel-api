@@ -3,6 +3,7 @@
 namespace Biin2013\LaravelApi\Error;
 
 use Biin2013\LaravelApi\Error\Exceptions\DuplicateCodeException;
+use Biin2013\LaravelApi\Support\MessageTranslator;
 
 /**
  * Registry mapping integer error codes to messages and owning modules.
@@ -13,7 +14,7 @@ use Biin2013\LaravelApi\Error\Exceptions\DuplicateCodeException;
  */
 class ErrorCodeRegistry
 {
-    /** @var array<int, string> code => message */
+    /** @var array<int, string|array<string, mixed>> code => message definition */
     protected array $messages = [];
 
     /** @var array<int, string> code => owner */
@@ -22,10 +23,15 @@ class ErrorCodeRegistry
     /** @var array<string, array{start: int, end: int}> module => segment */
     protected array $segments = [];
 
+    public function __construct(
+        protected ?MessageTranslator $translator = null,
+    ) {
+    }
+
     /**
      * Register a code. Throws if the code already exists.
      */
-    public function register(int $code, string $message, string $owner = 'framework'): void
+    public function register(int $code, string|array $message, string $owner = 'framework'): void
     {
         if (array_key_exists($code, $this->messages)) {
             throw new DuplicateCodeException(
@@ -47,7 +53,7 @@ class ErrorCodeRegistry
     /**
      * Override the message of an existing code. Does not change owner/code.
      */
-    public function override(int $code, string $message): void
+    public function override(int $code, string|array $message): void
     {
         if (!array_key_exists($code, $this->messages)) {
             throw new \OutOfBoundsException("Error code [{$code}] is not registered; cannot override.");
@@ -60,9 +66,22 @@ class ErrorCodeRegistry
         return array_key_exists($code, $this->messages);
     }
 
-    public function message(int $code): string
+    public function message(int $code, ?string $locale = null): string
     {
-        return $this->messages[$code] ?? (string) config('api.envelope.success_message', 'ok');
+        $success = config('api.envelope.success_message', 'ok');
+
+        return $this->translator()->translate(
+            $this->definition($code) ?? (is_string($success) || is_array($success) ? $success : 'ok'),
+            $locale
+        );
+    }
+
+    /**
+     * The raw message definition, before localization.
+     */
+    public function definition(int $code): string|array|null
+    {
+        return $this->messages[$code] ?? null;
     }
 
     public function owner(int $code): ?string
@@ -71,10 +90,16 @@ class ErrorCodeRegistry
     }
 
     /** @return array<int, string> */
-    public function all(): array
+    public function all(?string $locale = null): array
     {
         ksort($this->messages);
-        return $this->messages;
+
+        $messages = [];
+        foreach ($this->messages as $code => $message) {
+            $messages[$code] = $this->translator()->translate($message, $locale);
+        }
+
+        return $messages;
     }
 
     /** @return array<int, array{code: int, message: string, owner: string}> */
@@ -134,6 +159,11 @@ class ErrorCodeRegistry
         // This package owns no other code ranges; everything else (including
         // business codes registered by modules) falls back to the default.
         return (int) config('api.http_status.default', 400);
+    }
+
+    protected function translator(): MessageTranslator
+    {
+        return $this->translator ??= app(MessageTranslator::class);
     }
 
     protected function assertCodeAllowed(int $code, string $owner): void

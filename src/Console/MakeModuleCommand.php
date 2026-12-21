@@ -22,8 +22,9 @@ class MakeModuleCommand extends Command
     public function handle(Filesystem $files): int
     {
         $name = Str::studly($this->argument('name'));
+        $slug = strtolower($name);
         $vendor = 'biin2013';
-        $package = 'laravel-api-module-' . strtolower($name);
+        $package = 'laravel-api-module-' . $slug;
         $namespace = 'Biin2013\\' . $name;
         $dir = base_path('../' . $package);
 
@@ -58,15 +59,20 @@ class MakeModuleCommand extends Command
         $files->ensureDirectoryExists($dir . '/src/Providers');
         $files->ensureDirectoryExists($dir . '/routes');
         $files->ensureDirectoryExists($dir . '/config');
+        $files->ensureDirectoryExists($dir . '/lang/en');
+        $files->ensureDirectoryExists($dir . '/lang/zh_CN');
 
         $files->put($dir . '/composer.json', $this->composerStub($name, $package, $namespace));
-        $files->put($dir . '/src/' . $name . 'Module.php', $this->moduleStub($name, $namespace, $start, $end));
-        $files->put($dir . '/src/Providers/' . $name . 'ModuleServiceProvider.php', $this->providerStub($name, $namespace));
+        $files->put($dir . '/src/' . $name . 'Module.php', $this->moduleStub($name, $slug, $namespace, $start, $end));
+        $files->put($dir . '/src/Providers/' . $name . 'ModuleServiceProvider.php', $this->providerStub($name, $slug, $namespace));
         $files->put($dir . '/routes/api.php', $this->routesStub());
-        $files->put($dir . '/README.md', $this->readmeStub($name, $package));
+        $files->put($dir . '/lang/en/errors.php', $this->langStub($name, 'en'));
+        $files->put($dir . '/lang/zh_CN/errors.php', $this->langStub($name, 'zh_CN'));
+        $files->put($dir . '/README.md', $this->readmeStub($name, $package, $slug));
 
         $this->info("Module package [{$package}] created at {$dir}");
         $this->line("Error-code segment: [{$start}, {$end}]");
+        $this->line("Translation namespace: {$slug} (keys like {$slug}::errors.*)");
         $this->line('Next: add the package to your composer repositories and require it.');
 
         return self::SUCCESS;
@@ -108,7 +114,7 @@ class MakeModuleCommand extends Command
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
     }
 
-    protected function moduleStub(string $name, string $namespace, int $start, int $end): string
+    protected function moduleStub(string $name, string $slug, string $namespace, int $start, int $end): string
     {
         return <<<PHP
 <?php
@@ -133,7 +139,7 @@ class {$name}Module implements ModuleInterface
 
     public function register(ModuleManager \$manager): void
     {
-        \$manager->registerCode(\$this->name(), {$start}, '{$name} operation failed');
+        \$manager->registerCode(\$this->name(), {$start}, '{$slug}::errors.operation_failed');
 
         Route::prefix('{$name}')->group(__DIR__ . '/../routes/api.php');
     }
@@ -146,7 +152,7 @@ class {$name}Module implements ModuleInterface
 PHP;
     }
 
-    protected function providerStub(string $name, string $namespace): string
+    protected function providerStub(string $name, string $slug, string $namespace): string
     {
         return <<<PHP
 <?php
@@ -161,7 +167,34 @@ class {$name}ModuleServiceProvider extends BaseModuleServiceProvider
     protected array \$modules = [
         {$name}Module::class,
     ];
+
+    public function boot(): void
+    {
+        // Own translation namespace: {$slug}::errors.* follows the app locale.
+        \$this->loadTranslationsFrom(__DIR__ . '/../../lang', '{$slug}');
+
+        if (\$this->app->runningInConsole()) {
+            \$this->publishes([
+                __DIR__ . '/../../lang' => lang_path('vendor/{$slug}'),
+            ], '{$slug}-translations');
+        }
+
+        parent::boot();
+    }
 }
+PHP;
+    }
+
+    protected function langStub(string $name, string $locale): string
+    {
+        $message = $locale === 'zh_CN' ? "{$name} 操作失败" : "{$name} operation failed";
+
+        return <<<PHP
+<?php
+
+return [
+    'operation_failed' => '{$message}',
+];
 PHP;
     }
 
@@ -177,8 +210,8 @@ use Illuminate\Support\Facades\Route;
 PHP;
     }
 
-    protected function readmeStub(string $name, string $package): string
+    protected function readmeStub(string $name, string $package, string $slug): string
     {
-        return "# {$package}\n\n{$name} module for `biin2013/laravel-api`.\n\nInstall via Composer; the service provider is auto-discovered.\n";
+        return "# {$package}\n\n{$name} module for `biin2013/laravel-api`.\n\nInstall via Composer; the service provider is auto-discovered.\n\n## Translations\n\nModule error messages use the `{$slug}::errors.*` namespace and follow the application locale automatically. Override them with:\n\n```bash\nphp artisan vendor:publish --tag={$slug}-translations\n```\n\nThen edit `lang/vendor/{$slug}/{locale}/errors.php`.\n";
     }
 }

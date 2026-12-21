@@ -24,6 +24,7 @@ use Biin2013\LaravelApi\Http\Middleware\ForceJsonRequest;
 use Biin2013\LaravelApi\Log\ApiLogMiddleware;
 use Biin2013\LaravelApi\Module\ModuleManager;
 use Biin2013\LaravelApi\Response\ResponseFactory;
+use Biin2013\LaravelApi\Support\MessageTranslator;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -36,8 +37,12 @@ class ApiServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__ . '/../config/api.php', 'api');
 
         // Core singletons
+        $this->app->singleton(MessageTranslator::class, function ($app) {
+            return new MessageTranslator($app->make('translator'));
+        });
+
         $this->app->singleton(ErrorCodeRegistry::class, function ($app) {
-            $registry = new ErrorCodeRegistry();
+            $registry = new ErrorCodeRegistry($app->make(MessageTranslator::class));
             foreach ($app['config']->get('api.errors', []) as $code => $message) {
                 $registry->register((int) $code, $message, 'framework');
             }
@@ -49,7 +54,10 @@ class ApiServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(ResponseFactory::class, function ($app) {
-            return new ResponseFactory($app->make(ErrorCodeRegistry::class));
+            return new ResponseFactory(
+                $app->make(ErrorCodeRegistry::class),
+                $app->make(MessageTranslator::class)
+            );
         });
         $this->app->alias(ResponseFactory::class, 'api.response');
 
@@ -118,6 +126,10 @@ class ApiServiceProvider extends ServiceProvider
                 __DIR__ . '/../database/migrations/' => database_path('migrations'),
             ], 'api-migrations');
 
+            $this->publishes([
+                __DIR__ . '/../lang/' => lang_path('vendor/api'),
+            ], 'api-translations');
+
             $this->commands([
                 MakeModuleCommand::class,
                 ExportErrorCodesCommand::class,
@@ -125,6 +137,7 @@ class ApiServiceProvider extends ServiceProvider
         }
 
         $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+        $this->loadTranslationsFrom(__DIR__ . '/../lang', 'api');
         $this->registerMiddleware();
         $this->loadRoutes();
         $this->loadLogReadRoutes();

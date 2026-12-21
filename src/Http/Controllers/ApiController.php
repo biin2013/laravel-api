@@ -48,7 +48,7 @@ abstract class ApiController
     /**
      * Build a success envelope without rendering it.
      */
-    protected function success(mixed $data = null, ?string $message = null): ApiResponse
+    protected function success(mixed $data = null, string|array|null $message = null): ApiResponse
     {
         return $this->factory()->success($data, $message);
     }
@@ -57,7 +57,7 @@ abstract class ApiController
      * Build a failure envelope. Message is taken from the error-code registry
      * when omitted.
      */
-    protected function fail(int $code, ?string $message = null, mixed $data = null): ApiResponse
+    protected function fail(int $code, string|array|null $message = null, mixed $data = null): ApiResponse
     {
         return $this->factory()->fail($code, $message, $data);
     }

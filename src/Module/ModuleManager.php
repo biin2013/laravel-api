@@ -74,7 +74,7 @@ class ModuleManager
     /**
      * Register an error code on behalf of a module, scoped to its segment.
      */
-    public function registerCode(string $module, int $code, string $message): void
+    public function registerCode(string $module, int $code, string|array $message): void
     {
         $range = $this->errors->segment($module)
             ?? throw new InvalidArgumentException("Module \"{$module}\" has not claimed a code segment.");
