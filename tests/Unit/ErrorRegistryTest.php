@@ -61,4 +61,106 @@ class ErrorRegistryTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $registry->register(0, 'success', 'framework');
     }
+
+    public function test_batch_registration_accepts_code_message_pairs(): void
+    {
+        $registry = new ErrorCodeRegistry();
+        $registry->claimSegment('order', 10000, 10999);
+
+        $registry->registerMany([
+            10001 => 'Order not found',
+            10002 => ['en' => 'Order paid', 'zh_CN' => '订单已支付'],
+            '10003' => 'api::errors.403',
+        ], 'order');
+
+        $this->assertSame('Order not found', $registry->message(10001));
+        $this->assertSame('订单已支付', $registry->message(10002, 'zh_CN'));
+        $this->assertSame('Order paid', $registry->message(10002, 'en'));
+        $this->assertSame('Forbidden', $registry->message(10003, 'en'));
+        $this->assertSame('order', $registry->owner(10001));
+        $this->assertSame('order', $registry->owner(10003));
+    }
+
+    public function test_batch_registration_defaults_to_framework_owner(): void
+    {
+        $registry = new ErrorCodeRegistry();
+
+        $registry->registerMany([10001 => 'Custom error']);
+
+        $this->assertSame('framework', $registry->owner(10001));
+        $this->assertSame('Custom error', $registry->message(10001));
+    }
+
+    public function test_batch_registration_is_atomic_on_duplicate(): void
+    {
+        $registry = new ErrorCodeRegistry();
+        $registry->register(10002, 'Original');
+
+        try {
+            $registry->registerMany([
+                10001 => 'First',
+                10002 => 'Duplicate',
+                10003 => 'Last',
+            ]);
+            $this->fail('Expected DuplicateCodeException was not thrown.');
+        } catch (DuplicateCodeException $e) {
+            $this->assertStringContainsString('[10002]', $e->getMessage());
+        }
+
+        $this->assertFalse($registry->has(10001));
+        $this->assertFalse($registry->has(10003));
+        $this->assertSame('Original', $registry->message(10002));
+    }
+
+    public function test_batch_registration_rejects_invalid_code_keys(): void
+    {
+        $registry = new ErrorCodeRegistry();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $registry->registerMany(['not-a-code' => 'Invalid']);
+    }
+
+    public function test_batch_registration_rejects_invalid_message_definitions(): void
+    {
+        $registry = new ErrorCodeRegistry();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $registry->registerMany([10001 => 123]);
+    }
+
+    public function test_batch_registration_rejects_reserved_success_code(): void
+    {
+        $registry = new ErrorCodeRegistry();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $registry->registerMany([0 => 'success']);
+    }
+
+    public function test_batch_registration_rejects_codes_outside_module_segment(): void
+    {
+        $registry = new ErrorCodeRegistry();
+        $registry->claimSegment('order', 10000, 10999);
+
+        try {
+            $registry->registerMany([
+                10001 => 'In segment',
+                20000 => 'Out of segment',
+            ], 'order');
+            $this->fail('Expected OutOfBoundsException was not thrown.');
+        } catch (\OutOfBoundsException $e) {
+            $this->assertStringContainsString('[20000]', $e->getMessage());
+        }
+
+        $this->assertFalse($registry->has(10001));
+    }
+
+    public function test_batch_registration_accepts_empty_array(): void
+    {
+        $registry = new ErrorCodeRegistry();
+        $registry->register(10001, 'Existing');
+
+        $registry->registerMany([]);
+
+        $this->assertSame([10001 => 'Existing'], $registry->all());
+    }
 }

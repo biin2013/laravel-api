@@ -137,7 +137,15 @@ use Biin2013\LaravelApi\Support\HttpStatus;
 $registry = app(ErrorCodeRegistry::class);
 $registry->override(HttpStatus::FORBIDDEN, '没有访问权限');   // 覆盖框架消息（纯字符串，所有语言一致）
 $registry->override(HttpStatus::FORBIDDEN, 'api::errors.403'); // 改为翻译键，跟随当前语言
+$registry->register(10001, '订单不存在', 'order');            // 单条注册
+$registry->registerMany([                                     // 批量注册：错误码为键，错误消息为值
+    10001 => '订单不存在',
+    10002 => ['en' => 'Order paid', 'zh_CN' => '订单已支付'],
+    10003 => 'order::errors.not_found',
+], 'order');
 ```
+
+`registerMany(array $definitions, string $owner = 'framework')` 逐条沿用 `register()` 的校验规则（重复码、保留码 0、模块码段等），且先整体校验再写入：任一条失败时整个批次都不会生效。
 
 ### 多语言错误消息
 

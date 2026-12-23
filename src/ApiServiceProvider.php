@@ -43,9 +43,7 @@ class ApiServiceProvider extends ServiceProvider
 
         $this->app->singleton(ErrorCodeRegistry::class, function ($app) {
             $registry = new ErrorCodeRegistry($app->make(MessageTranslator::class));
-            foreach ($app['config']->get('api.errors', []) as $code => $message) {
-                $registry->register((int) $code, $message, 'framework');
-            }
+            $registry->registerMany($app['config']->get('api.errors', []), 'framework');
             return $registry;
         });
 

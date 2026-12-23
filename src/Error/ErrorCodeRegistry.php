@@ -33,21 +33,45 @@ class ErrorCodeRegistry
      */
     public function register(int $code, string|array $message, string $owner = 'framework'): void
     {
-        if (array_key_exists($code, $this->messages)) {
-            throw new DuplicateCodeException(
-                sprintf(
-                    'Error code [%d] is already registered by "%s"; cannot re-register by "%s".',
-                    $code,
-                    $this->owners[$code] ?? 'unknown',
-                    $owner
-                )
-            );
-        }
-
-        $this->assertCodeAllowed($code, $owner);
+        $this->assertCodeCanBeRegistered($code, $owner);
 
         $this->messages[$code] = $message;
         $this->owners[$code] = $owner;
+    }
+
+    /**
+     * Register multiple codes at once, keyed by error code with message definitions as values.
+     *
+     * Every entry is validated (integer key, message definition, uniqueness, reserved
+     * success code and module segment) before any code is stored, so a failed batch
+     * leaves the registry unchanged.
+     *
+     * @param array<int|string, mixed> $definitions code => message
+     */
+    public function registerMany(array $definitions, string $owner = 'framework'): void
+    {
+        $normalized = [];
+        foreach ($definitions as $code => $message) {
+            $normalizedCode = is_int($code) ? $code : filter_var($code, FILTER_VALIDATE_INT);
+            if ($normalizedCode === false) {
+                throw new \InvalidArgumentException(
+                    sprintf('Invalid error code key [%s]; keys must be integers.', (string) $code)
+                );
+            }
+
+            if (!is_string($message) && !is_array($message)) {
+                throw new \InvalidArgumentException(
+                    sprintf('Error message for code [%d] must be a string or an array.', $normalizedCode)
+                );
+            }
+
+            $this->assertCodeCanBeRegistered($normalizedCode, $owner);
+            $normalized[$normalizedCode] = $message;
+        }
+
+        foreach ($normalized as $code => $message) {
+            $this->register($code, $message, $owner);
+        }
     }
 
     /**
@@ -164,6 +188,22 @@ class ErrorCodeRegistry
     protected function translator(): MessageTranslator
     {
         return $this->translator ??= app(MessageTranslator::class);
+    }
+
+    protected function assertCodeCanBeRegistered(int $code, string $owner): void
+    {
+        if (array_key_exists($code, $this->messages)) {
+            throw new DuplicateCodeException(
+                sprintf(
+                    'Error code [%d] is already registered by "%s"; cannot re-register by "%s".',
+                    $code,
+                    $this->owners[$code] ?? 'unknown',
+                    $owner
+                )
+            );
+        }
+
+        $this->assertCodeAllowed($code, $owner);
     }
 
     protected function assertCodeAllowed(int $code, string $owner): void
