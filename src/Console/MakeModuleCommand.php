@@ -57,6 +57,7 @@ class MakeModuleCommand extends Command
         }
 
         $files->ensureDirectoryExists($dir . '/src/Providers');
+        $files->ensureDirectoryExists($dir . '/src/Error');
         $files->ensureDirectoryExists($dir . '/routes');
         $files->ensureDirectoryExists($dir . '/config');
         $files->ensureDirectoryExists($dir . '/lang/en');
@@ -64,16 +65,18 @@ class MakeModuleCommand extends Command
 
         $files->put($dir . '/composer.json', $this->composerStub($name, $package, $namespace));
         $files->put($dir . '/src/' . $name . 'Module.php', $this->moduleStub($name, $slug, $namespace, $start, $end));
+        $files->put($dir . '/src/Error/' . $name . 'ErrorCode.php', $this->errorCodeStub($name, $slug, $namespace, $start));
         $files->put($dir . '/src/Providers/' . $name . 'ModuleServiceProvider.php', $this->providerStub($name, $slug, $namespace));
         $files->put($dir . '/routes/api.php', $this->routesStub());
         $files->put($dir . '/lang/en/errors.php', $this->langStub($name, 'en'));
         $files->put($dir . '/lang/zh_CN/errors.php', $this->langStub($name, 'zh_CN'));
-        $files->put($dir . '/README.md', $this->readmeStub($name, $package, $slug));
+        $files->put($dir . '/README.md', $this->readmeStub($name, $package, $slug, $namespace));
 
         $this->info("Module package [{$package}] created at {$dir}");
         $this->line("Error-code segment: [{$start}, {$end}]");
         $this->line("Translation namespace: {$slug} (keys like {$slug}::errors.*)");
-        $this->line('Next: add the package to your composer repositories and require it.');
+        $this->line("Error-code constants interface: {$namespace}\\Error\\{$name}ErrorCode");
+        $this->line('Next: add the package to your composer repositories and require it, then run php artisan api:error-codes:generate.');
 
         return self::SUCCESS;
     }
@@ -116,6 +119,8 @@ class MakeModuleCommand extends Command
 
     protected function moduleStub(string $name, string $slug, string $namespace, int $start, int $end): string
     {
+        $errorCodeClass = $namespace . '\\Error\\' . $name . 'ErrorCode';
+
         return <<<PHP
 <?php
 
@@ -123,6 +128,7 @@ namespace {$namespace};
 
 use Biin2013\LaravelApi\Contracts\ModuleInterface;
 use Biin2013\LaravelApi\Module\ModuleManager;
+use {$errorCodeClass};
 use Illuminate\Support\Facades\Route;
 
 class {$name}Module implements ModuleInterface
@@ -139,7 +145,7 @@ class {$name}Module implements ModuleInterface
 
     public function register(ModuleManager \$manager): void
     {
-        \$manager->registerCode(\$this->name(), {$start}, '{$slug}::errors.operation_failed');
+        \$manager->registerCodeConstants(\$this->name(), {$name}ErrorCode::class, '{$slug}::errors.');
 
         Route::prefix('{$name}')->group(__DIR__ . '/../routes/api.php');
     }
@@ -148,6 +154,30 @@ class {$name}Module implements ModuleInterface
     {
         // Optional boot logic.
     }
+}
+PHP;
+    }
+
+    protected function errorCodeStub(string $name, string $slug, string $namespace, int $start): string
+    {
+        $prefix = strtoupper($slug);
+
+        return <<<PHP
+<?php
+
+namespace {$namespace}\Error;
+
+/**
+ * Error codes owned by the {$name} module.
+ *
+ * Constant names are converted to snake_case translation keys under
+ * {$slug}::errors.* (e.g. {$prefix}_OPERATION_FAILED => {$slug}::errors.{$slug}_operation_failed).
+ * Prefix every constant with the module name to avoid collisions when
+ * aggregated into the host application's ErrorCode class.
+ */
+interface {$name}ErrorCode
+{
+    public const {$prefix}_OPERATION_FAILED = {$start};
 }
 PHP;
     }
@@ -188,12 +218,13 @@ PHP;
     protected function langStub(string $name, string $locale): string
     {
         $message = $locale === 'zh_CN' ? "{$name} 操作失败" : "{$name} operation failed";
+        $slug = strtolower($name);
 
         return <<<PHP
 <?php
 
 return [
-    'operation_failed' => '{$message}',
+    '{$slug}_operation_failed' => '{$message}',
 ];
 PHP;
     }
@@ -210,8 +241,10 @@ use Illuminate\Support\Facades\Route;
 PHP;
     }
 
-    protected function readmeStub(string $name, string $package, string $slug): string
+    protected function readmeStub(string $name, string $package, string $slug, string $namespace): string
     {
-        return "# {$package}\n\n{$name} module for `biin2013/laravel-api`.\n\nInstall via Composer; the service provider is auto-discovered.\n\n## Translations\n\nModule error messages use the `{$slug}::errors.*` namespace and follow the application locale automatically. Override them with:\n\n```bash\nphp artisan vendor:publish --tag={$slug}-translations\n```\n\nThen edit `lang/vendor/{$slug}/{locale}/errors.php`.\n";
+        $prefix = strtoupper($slug);
+
+        return "# {$package}\n\n{$name} module for `biin2013/laravel-api`.\n\nInstall via Composer; the service provider is auto-discovered.\n\n## Error codes\n\nConstants live in `{$namespace}\\Error\\{$name}ErrorCode` and are registered into the\n`ErrorCodeRegistry` automatically. In the host application, run:\n\n```bash\nphp artisan api:error-codes:generate\n```\n\nto add this interface to `App\\Support\\ErrorCode` for IDE autocompletion, then use\n`ErrorCode::{$prefix}_OPERATION_FAILED`.\n\n## Translations\n\nModule error messages use the `{$slug}::errors.*` namespace and follow the application locale automatically. Override them with:\n\n```bash\nphp artisan vendor:publish --tag={$slug}-translations\n```\n\nThen edit `lang/vendor/{$slug}/{locale}/errors.php`.\n";
     }
 }

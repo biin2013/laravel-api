@@ -4,7 +4,9 @@ namespace Biin2013\LaravelApi\Module;
 
 use Biin2013\LaravelApi\Contracts\ModuleInterface;
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
+use Biin2013\LaravelApi\Error\Exceptions\DuplicateCodeException;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -14,6 +16,9 @@ class ModuleManager
 {
     /** @var array<string, ModuleInterface> */
     protected array $modules = [];
+
+    /** @var array<string, class-string> module => error-code constants interface */
+    protected array $errorCodeInterfaces = [];
 
     protected bool $booted = false;
 
@@ -76,16 +81,60 @@ class ModuleManager
      */
     public function registerCode(string $module, int $code, string|array $message): void
     {
-        $range = $this->errors->segment($module)
-            ?? throw new InvalidArgumentException("Module \"{$module}\" has not claimed a code segment.");
-
-        if ($code < $range['start'] || $code > $range['end']) {
-            throw new InvalidArgumentException(
-                "Code [{$code}] is outside module \"{$module}\" segment [{$range['start']}, {$range['end']}]."
-            );
-        }
+        $this->assertCodeInModuleSegment($module, $code);
 
         $this->errors->register($code, $message, $module);
+    }
+
+    /**
+     * Register every integer constant of an error-code interface for a module.
+     *
+     * Constant names become snake_case translation keys under $messagePrefix,
+     * e.g. ORDER_NOT_FOUND => "order::errors.order_not_found". All constants
+     * are validated before any is written, so a failure leaves the registry
+     * unchanged. The interface FQCN is recorded for `api:error-codes:generate`.
+     *
+     * @param class-string $constantsInterface
+     */
+    public function registerCodeConstants(string $module, string $constantsInterface, string $messagePrefix): void
+    {
+        if (!interface_exists($constantsInterface)) {
+            throw new InvalidArgumentException("Error-code constants interface [{$constantsInterface}] does not exist.");
+        }
+
+        $definitions = [];
+        foreach ((new \ReflectionClass($constantsInterface))->getConstants() as $name => $code) {
+            if (!is_int($code)) {
+                throw new InvalidArgumentException(
+                    sprintf('Constant [%s] in [%s] must be an integer.', (string) $name, $constantsInterface)
+                );
+            }
+
+            if (array_key_exists($code, $definitions)) {
+                throw new DuplicateCodeException(
+                    sprintf('Error code [%d] is declared more than once in [%s].', $code, $constantsInterface)
+                );
+            }
+
+            $this->assertCodeInModuleSegment($module, $code);
+            $constantName = (string) $name;
+            // Str::snake() splits every capital of ALL_CAPS names; preserve underscores instead.
+            $key = $constantName === strtoupper($constantName) ? strtolower($constantName) : Str::snake($constantName);
+            $definitions[$code] = $messagePrefix . $key;
+        }
+
+        if ($definitions === []) {
+            throw new InvalidArgumentException("Error-code interface [{$constantsInterface}] declares no constants.");
+        }
+
+        $this->errors->registerMany($definitions, $module);
+        $this->errorCodeInterfaces[$module] = $constantsInterface;
+    }
+
+    /** @return array<string, class-string> module => constants interface */
+    public function errorCodeInterfaces(): array
+    {
+        return $this->errorCodeInterfaces;
     }
 
     public function bootModules(): void
@@ -97,6 +146,18 @@ class ModuleManager
             $module->boot($this);
         }
         $this->booted = true;
+    }
+
+    protected function assertCodeInModuleSegment(string $module, int $code): void
+    {
+        $range = $this->errors->segment($module)
+            ?? throw new InvalidArgumentException("Module \"{$module}\" has not claimed a code segment.");
+
+        if ($code < $range['start'] || $code > $range['end']) {
+            throw new InvalidArgumentException(
+                "Code [{$code}] is outside module \"{$module}\" segment [{$range['start']}, {$range['end']}]."
+            );
+        }
     }
 
     protected function validateRange(array $range): void
