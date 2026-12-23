@@ -67,7 +67,7 @@ class ResponseTest extends TestCase
     {
         $this->app['config']->set('api.http_status.fixed', null);
 
-        // Framework codes are standard HTTP statuses and map to themselves.
+        // Api codes are standard HTTP statuses and map to themselves.
         $this->assertSame(HttpStatus::UNAUTHORIZED, Resp::fail(HttpStatus::UNAUTHORIZED)->httpStatus);
         $this->assertSame(HttpStatus::INTERNAL_SERVER_ERROR, Resp::fail(HttpStatus::INTERNAL_SERVER_ERROR)->httpStatus);
         // Non-HTTP codes (including business codes, owned by modules) use default.

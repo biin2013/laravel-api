@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Tests\Unit;
 
-use Biin2013\LaravelApi\Error\FrameworkErrorCode;
+use Biin2013\LaravelApi\Error\ApiErrorCode;
 use Biin2013\LaravelApi\Module\ModuleManager;
 use Biin2013\LaravelApi\Tests\TestCase;
 use Illuminate\Filesystem\Filesystem;
@@ -27,7 +27,7 @@ class GenerateErrorCodesCommandTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_generates_aggregate_class_with_framework_and_module_interfaces(): void
+    public function test_generates_aggregate_class_with_api_and_module_interfaces(): void
     {
         $this->app->make(ModuleManager::class)->register(
             new class implements \Biin2013\LaravelApi\Contracts\ModuleInterface {
@@ -62,7 +62,7 @@ class GenerateErrorCodesCommandTest extends TestCase
         $contents = (string) file_get_contents($path);
         $this->assertStringContainsString('namespace App\Support;', $contents);
         $this->assertStringContainsString('final class GeneratedOne implements', $contents);
-        $this->assertStringContainsString('\\' . FrameworkErrorCode::class, $contents);
+        $this->assertStringContainsString('\\' . ApiErrorCode::class, $contents);
         $this->assertStringContainsString('\\' . FakeGeneratorOrderErrorCode::class, $contents);
 
         require_once $path;

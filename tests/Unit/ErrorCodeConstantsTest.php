@@ -5,20 +5,20 @@ namespace Biin2013\LaravelApi\Tests\Unit;
 use Biin2013\LaravelApi\Contracts\ModuleInterface;
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
 use Biin2013\LaravelApi\Error\Exceptions\DuplicateCodeException;
-use Biin2013\LaravelApi\Error\FrameworkErrorCode;
+use Biin2013\LaravelApi\Error\ApiErrorCode;
 use Biin2013\LaravelApi\Module\ModuleManager;
 use Biin2013\LaravelApi\Support\HttpStatus;
 use Biin2013\LaravelApi\Tests\TestCase;
 
 class ErrorCodeConstantsTest extends TestCase
 {
-    public function test_framework_error_code_constants_mirror_http_status(): void
+    public function test_api_error_code_constants_mirror_http_status(): void
     {
-        $this->assertSame(0, FrameworkErrorCode::SUCCESS);
-        $this->assertSame(HttpStatus::BAD_REQUEST, FrameworkErrorCode::BAD_REQUEST);
-        $this->assertSame(HttpStatus::UNAUTHORIZED, FrameworkErrorCode::UNAUTHORIZED);
-        $this->assertSame(HttpStatus::NOT_FOUND, FrameworkErrorCode::NOT_FOUND);
-        $this->assertSame(HttpStatus::INTERNAL_SERVER_ERROR, FrameworkErrorCode::INTERNAL_SERVER_ERROR);
+        $this->assertSame(0, ApiErrorCode::SUCCESS);
+        $this->assertSame(HttpStatus::BAD_REQUEST, ApiErrorCode::BAD_REQUEST);
+        $this->assertSame(HttpStatus::UNAUTHORIZED, ApiErrorCode::UNAUTHORIZED);
+        $this->assertSame(HttpStatus::NOT_FOUND, ApiErrorCode::NOT_FOUND);
+        $this->assertSame(HttpStatus::INTERNAL_SERVER_ERROR, ApiErrorCode::INTERNAL_SERVER_ERROR);
     }
 
     public function test_aggregate_class_exposes_constants_from_all_interfaces(): void
@@ -107,7 +107,7 @@ interface FakeOrderErrorCode
     public const ORDER_STATUS_NOT_ALLOWED = 10002;
 }
 
-final class FakeAggregateErrorCode implements FrameworkErrorCode, FakeOrderErrorCode
+final class FakeAggregateErrorCode implements ApiErrorCode, FakeOrderErrorCode
 {
 }
 

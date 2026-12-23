@@ -33,7 +33,7 @@ php artisan migrate
 { "code": 0, "message": "ok", "data": [] }
 ```
 
-**所有响应的 HTTP 状态码恒为 200**，成功与错误类别完全由响应体的 `code` 区分。框架错误码复用标准 HTTP 状态码（未认证 `401`、校验失败 `422`、未找到 `404`、限流 `429`、服务端错误 `500` 等），业务码使用各模块自己的编号段。该策略由 `config/api.php` 的 `http_status.fixed`（默认 200）在响应工厂处统一强制。若需让 HTTP 状态跟随 code，将 `fixed` 设为 `null` 即可：框架码（400–599）直接作为 HTTP 状态，其余（含业务码）走 `default`。本包只管辖 1000 以内的框架码，1000+ 由各模块/业务自行注册，框架不预置其码段映射。
+**所有响应的 HTTP 状态码恒为 200**，成功与错误类别完全由响应体的 `code` 区分。api 错误码复用标准 HTTP 状态码（未认证 `401`、校验失败 `422`、未找到 `404`、限流 `429`、服务端错误 `500` 等），业务码使用各模块自己的编号段。该策略由 `config/api.php` 的 `http_status.fixed`（默认 200）在响应工厂处统一强制。若需让 HTTP 状态跟随 code，将 `fixed` 设为 `null` 即可：api 码（400–599）直接作为 HTTP 状态，其余（含业务码）走 `default`。本包只管辖 1000 以内的 api 码，1000+ 由各模块/业务自行注册，本包不预置其码段映射。
 
 常用状态码已定义为常量 `Biin2013\LaravelApi\Support\HttpStatus`，业务代码与配置均用它避免魔法数字：
 
@@ -124,18 +124,18 @@ app()->bind(ApiControllerContract::class, MyApiController::class);
 
 ## 错误码
 
-- `0` 成功；框架码复用标准 HTTP 状态码（`400–599`，见 `HttpStatus`）；`1000+` 业务模块按段使用。
+- `0` 成功；api 码复用标准 HTTP 状态码（`400–599`，见 `HttpStatus`）；`1000+` 业务模块按段使用。
 - 同一 code 只能注册一次，重复注册会抛 `DuplicateCodeException`。
 - 错误消息可被覆盖，无需改 code。
 
-框架预置码：`400`、`401`、`403`、`404`、`405`、`409`、`422`、`429`、`500`，文案由语言包提供（内置 `en` / `zh_CN`）。
+api 预置码：`400`、`401`、`403`、`404`、`405`、`409`、`422`、`429`、`500`，文案由语言包提供（内置 `en` / `zh_CN`）。
 
 ```php
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
 use Biin2013\LaravelApi\Support\HttpStatus;
 
 $registry = app(ErrorCodeRegistry::class);
-$registry->override(HttpStatus::FORBIDDEN, '没有访问权限');   // 覆盖框架消息（纯字符串，所有语言一致）
+$registry->override(HttpStatus::FORBIDDEN, '没有访问权限');   // 覆盖 api 消息（纯字符串，所有语言一致）
 $registry->override(HttpStatus::FORBIDDEN, 'api::errors.403'); // 改为翻译键，跟随当前语言
 $registry->register(10001, '订单不存在', 'order');            // 单条注册
 $registry->registerMany([                                     // 批量注册：错误码为键，错误消息为值
@@ -145,7 +145,7 @@ $registry->registerMany([                                     // 批量注册：
 ], 'order');
 ```
 
-`registerMany(array $definitions, string $owner = 'framework')` 逐条沿用 `register()` 的校验规则（重复码、保留码 0、模块码段等），且先整体校验再写入：任一条失败时整个批次都不会生效。
+`registerMany(array $definitions, string $owner = 'api')` 逐条沿用 `register()` 的校验规则（重复码、保留码 0、模块码段等），且先整体校验再写入：任一条失败时整个批次都不会生效。
 
 ### 多语言错误消息
 

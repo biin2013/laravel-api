@@ -31,7 +31,7 @@ class ErrorCodeRegistry
     /**
      * Register a code. Throws if the code already exists.
      */
-    public function register(int $code, string|array $message, string $owner = 'framework'): void
+    public function register(int $code, string|array $message, string $owner = 'api'): void
     {
         $this->assertCodeCanBeRegistered($code, $owner);
 
@@ -48,7 +48,7 @@ class ErrorCodeRegistry
      *
      * @param array<int|string, mixed> $definitions code => message
      */
-    public function registerMany(array $definitions, string $owner = 'framework'): void
+    public function registerMany(array $definitions, string $owner = 'api'): void
     {
         $normalized = [];
         foreach ($definitions as $code => $message) {
@@ -175,7 +175,7 @@ class ErrorCodeRegistry
      */
     public function httpStatusFor(int $code): int
     {
-        // Framework codes are standard HTTP statuses and map to themselves.
+        // Api codes are standard HTTP statuses and map to themselves.
         if (\Biin2013\LaravelApi\Support\HttpStatus::isError($code)) {
             return $code;
         }
@@ -213,7 +213,7 @@ class ErrorCodeRegistry
             throw new \InvalidArgumentException("Error code [{$code}] is reserved for success.");
         }
 
-        if ($owner === 'framework') {
+        if ($owner === 'api') {
             return;
         }
 

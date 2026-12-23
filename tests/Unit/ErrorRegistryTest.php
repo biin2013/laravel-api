@@ -9,12 +9,12 @@ use Biin2013\LaravelApi\Tests\TestCase;
 
 class ErrorRegistryTest extends TestCase
 {
-    public function test_framework_codes_are_preloaded(): void
+    public function test_api_codes_are_preloaded(): void
     {
         $registry = $this->app->make(ErrorCodeRegistry::class);
 
         $this->assertTrue($registry->has(HttpStatus::UNPROCESSABLE_ENTITY));
-        $this->assertSame('framework', $registry->owner(HttpStatus::FORBIDDEN));
+        $this->assertSame('api', $registry->owner(HttpStatus::FORBIDDEN));
     }
 
     public function test_duplicate_code_is_rejected(): void
@@ -59,7 +59,7 @@ class ErrorRegistryTest extends TestCase
         $registry = new ErrorCodeRegistry();
 
         $this->expectException(\InvalidArgumentException::class);
-        $registry->register(0, 'success', 'framework');
+        $registry->register(0, 'success', 'api');
     }
 
     public function test_batch_registration_accepts_code_message_pairs(): void
@@ -81,13 +81,13 @@ class ErrorRegistryTest extends TestCase
         $this->assertSame('order', $registry->owner(10003));
     }
 
-    public function test_batch_registration_defaults_to_framework_owner(): void
+    public function test_batch_registration_defaults_to_api_owner(): void
     {
         $registry = new ErrorCodeRegistry();
 
         $registry->registerMany([10001 => 'Custom error']);
 
-        $this->assertSame('framework', $registry->owner(10001));
+        $this->assertSame('api', $registry->owner(10001));
         $this->assertSame('Custom error', $registry->message(10001));
     }
 

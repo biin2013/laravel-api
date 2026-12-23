@@ -5,22 +5,22 @@ namespace Biin2013\LaravelApi\Error;
 use Biin2013\LaravelApi\Support\HttpStatus;
 
 /**
- * Framework-level error code constants.
+ * Api-level error code constants.
  *
  * Implemented by the host application's aggregate ErrorCode class together
  * with module-specific constant interfaces, so every code is a real class
  * constant with full IDE autocompletion and static analysis support:
  *
  * ```php
- * final class ErrorCode implements FrameworkErrorCode, OrderErrorCode {}
+ * final class ErrorCode implements ApiErrorCode, OrderErrorCode {}
  * ErrorCode::ORDER_NOT_FOUND;
  * ```
  *
- * Constants mirror HttpStatus (the single source of truth for framework codes)
+ * Constants mirror HttpStatus (the single source of truth for api codes)
  * plus SUCCESS = 0. Business modules must claim their own segments (>= 1000)
  * and prefix their constant names to avoid collisions with other interfaces.
  */
-interface FrameworkErrorCode
+interface ApiErrorCode
 {
     /** Reserved success code (config('api.error_segments.success')). */
     public const SUCCESS = 0;

@@ -3,10 +3,10 @@
 namespace Biin2013\LaravelApi\Support;
 
 /**
- * HTTP status codes used as framework business codes.
+ * HTTP status codes used as api business codes.
  *
  * This package deliberately reuses standard HTTP status codes as its
- * framework-level business codes (code field in the envelope). Keeping them
+ * api-level business codes (code field in the envelope). Keeping them
  * as constants gives one source of truth for the config, handlers, controllers
  * and host applications, and avoids magic numbers spreading through code.
  *
