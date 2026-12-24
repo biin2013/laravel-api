@@ -13,7 +13,7 @@ class PipelineTest extends TestCase
     protected function defineRoutes($router): void
     {
         Route::get('ping', fn () => Resp::ok(['pong' => true]));
-        Route::get('boom', fn () => throw ApiException::of(HttpStatus::INTERNAL_SERVER_ERROR, 'kaboom'));
+        Route::get('boom', fn () => throw ApiException::of(HttpStatus::INTERNAL_SERVER_ERROR, message: 'kaboom'));
     }
 
     public function test_success_route_returns_envelope(): void

@@ -40,8 +40,8 @@ php artisan migrate
 ```php
 use Biin2013\LaravelApi\Support\HttpStatus;
 
-throw ApiException::of(HttpStatus::NOT_FOUND);            // code 404
-throw ApiException::of(HttpStatus::CONFLICT, '已存在');     // code 409，覆盖文案
+throw ApiException::of(HttpStatus::NOT_FOUND);                  // code 404，文案按 code 从翻译文件查
+throw ApiException::of(HttpStatus::CONFLICT, message: '已存在');  // code 409，覆盖文案
 ```
 
 > 注意：控制器 `handle()` 中直接返回的完整 `Response` 对象（如文件下载）会原样透传，不经过统一信封。这类响应不受 fixed 约束，由业务自行决定状态码。
@@ -188,8 +188,9 @@ Resp::fail(403);                       // message: Forbidden
 ```php
 use Biin2013\LaravelApi\Error\ApiException;
 
-throw ApiException::of(10001);                       // message 取注册表
-throw ApiException::of(10001, '订单不存在', ['id' => 9]);
+throw ApiException::of(10001);                                // message 为 null，按 code 查注册表/翻译文件
+throw ApiException::of(10001, ['id' => 9], '订单不存在');       // 带 payload 并覆盖文案
+throw ApiException::of(10001, message: '订单不存在');           // 仅覆盖文案
 ```
 
 导出全部错误码：

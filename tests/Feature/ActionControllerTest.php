@@ -132,7 +132,7 @@ class ThrowController extends ApiController
 {
     public function handle(Request $request): array
     {
-        throw ApiException::of(10002, 'boom', ['x' => 1]);
+        throw ApiException::of(10002, ['x' => 1], 'boom');
     }
 }
 

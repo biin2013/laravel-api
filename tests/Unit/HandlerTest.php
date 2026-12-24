@@ -28,9 +28,24 @@ class HandlerTest extends TestCase
     {
         $handler = $this->app->make(Handler::class);
 
-        $response = $handler->render(Request::create('/api/x'), ApiException::of(HttpStatus::INTERNAL_SERVER_ERROR, null, ['retry' => true]));
+        $response = $handler->render(Request::create('/api/x'), ApiException::of(HttpStatus::INTERNAL_SERVER_ERROR, ['retry' => true]));
 
         $body = json_decode($response->getContent(), true);
+        $this->assertSame(['retry' => true], $body['data']);
+    }
+
+    public function test_api_exception_accepts_data_before_message(): void
+    {
+        $handler = $this->app->make(Handler::class);
+
+        $response = $handler->render(
+            Request::create('/api/x'),
+            ApiException::of(HttpStatus::FORBIDDEN, ['retry' => true], 'Custom forbidden')
+        );
+
+        $body = json_decode($response->getContent(), true);
+        $this->assertSame(HttpStatus::FORBIDDEN, $body['code']);
+        $this->assertSame('Custom forbidden', $body['message']);
         $this->assertSame(['retry' => true], $body['data']);
     }
 

@@ -14,8 +14,8 @@ class ApiException extends RuntimeException
 
     public function __construct(
         protected int $errorCode,
-        string|array|null $message = null,
         protected array $data = [],
+        string|array|null $message = null,
         protected ?int $httpStatus = null,
         ?Throwable $previous = null,
     ) {
@@ -25,17 +25,18 @@ class ApiException extends RuntimeException
 
     public static function of(
         int $code,
-        string|array|null $message = null,
         array $data = [],
+        string|array|null $message = null,
         ?int $httpStatus = null,
         ?Throwable $previous = null,
     ): self {
-        return new self($code, $message, $data, $httpStatus, $previous);
+        return new self($code, $data, $message, $httpStatus, $previous);
     }
 
     /**
      * The untranslated message: a translation key, a locale => message map,
-     * or a plain string. Null means "use the registry message".
+     * or a plain string. Null means "resolve the message from the code"
+     * (registry definition, falling back to `api::errors.{code}`).
      */
     public function messageDefinition(): string|array|null
     {

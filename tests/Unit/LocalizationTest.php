@@ -74,11 +74,48 @@ class LocalizationTest extends TestCase
 
         $response = $handler->render(
             Request::create('/api/x'),
-            ApiException::of(10001, ['en' => 'Order missing', 'zh_CN' => '订单不存在'])
+            ApiException::of(10001, message: ['en' => 'Order missing', 'zh_CN' => '订单不存在'])
         );
 
         $body = json_decode($response->getContent(), true);
         $this->assertSame('订单不存在', $body['message']);
+    }
+
+    public function test_null_message_resolves_unregistered_code_from_translation_file(): void
+    {
+        $this->app['translator']->addLines(['errors.10001' => 'Order not found'], 'en', 'api');
+        $this->app['translator']->addLines(['errors.10001' => '订单不存在'], 'zh_CN', 'api');
+        $handler = $this->app->make(Handler::class);
+
+        $this->app->setLocale('zh_CN');
+        $response = $handler->render(Request::create('/api/x'), ApiException::of(10001, ['id' => 9]));
+        $body = json_decode($response->getContent(), true);
+        $this->assertSame(10001, $body['code']);
+        $this->assertSame('订单不存在', $body['message']);
+        $this->assertSame(['id' => 9], $body['data']);
+
+        $this->app->setLocale('en');
+        $response = $handler->render(Request::create('/api/x'), ApiException::of(10001));
+        $this->assertSame('Order not found', json_decode($response->getContent(), true)['message']);
+    }
+
+    public function test_explicit_message_skips_code_lookup(): void
+    {
+        $this->app['translator']->addLines(['errors.10001' => 'Order not found'], 'en', 'api');
+        $handler = $this->app->make(Handler::class);
+
+        $response = $handler->render(Request::create('/api/x'), ApiException::of(10001, message: 'Custom reason'));
+
+        $this->assertSame('Custom reason', json_decode($response->getContent(), true)['message']);
+    }
+
+    public function test_unknown_code_without_translation_falls_back_to_success_message(): void
+    {
+        $handler = $this->app->make(Handler::class);
+
+        $response = $handler->render(Request::create('/api/x'), ApiException::of(99999));
+
+        $this->assertSame('ok', json_decode($response->getContent(), true)['message']);
     }
 
     public function test_exported_codes_follow_the_current_locale(): void

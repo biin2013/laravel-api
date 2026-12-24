@@ -34,6 +34,26 @@ class MessageTranslator
     }
 
     /**
+     * Whether a translation key resolves to a real line in any supported locale.
+     */
+    public function has(string $key, ?string $locale = null): bool
+    {
+        if (!config('api.localization.enabled', true)) {
+            return false;
+        }
+
+        foreach ($this->localeCandidates($locale, false) as $candidate) {
+            if ($this->translator->hasForLocale($key, $candidate)) {
+                return true;
+            }
+        }
+
+        $current = $locale ?? app()->getLocale();
+
+        return $this->translator->has($key, $current);
+    }
+
+    /**
      * @param  array<string, mixed>  $messages
      */
     protected function fromLocales(array $messages, ?string $locale): string

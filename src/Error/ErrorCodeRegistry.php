@@ -102,10 +102,20 @@ class ErrorCodeRegistry
 
     /**
      * The raw message definition, before localization.
+     *
+     * Registered codes use their configured definition. Unregistered codes
+     * fall back to the `api::errors.{code}` translation key when such a line
+     * exists in the language files, so code-only errors need no registry entry.
      */
     public function definition(int $code): string|array|null
     {
-        return $this->messages[$code] ?? null;
+        if (array_key_exists($code, $this->messages)) {
+            return $this->messages[$code];
+        }
+
+        $key = 'api::errors.' . $code;
+
+        return $this->translator()->has($key) ? $key : null;
     }
 
     public function owner(int $code): ?string

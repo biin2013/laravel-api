@@ -18,7 +18,7 @@ class IssueTokenController extends AuthController
         $credentials = $request->only((array) config('api.auth.credentials', ['email', 'password']));
 
         if (! Auth::attempt($credentials)) {
-            throw ApiException::of(HttpStatus::UNAUTHORIZED, 'api::messages.invalid_credentials');
+            throw ApiException::of(HttpStatus::UNAUTHORIZED, message: 'api::messages.invalid_credentials');
         }
 
         /** @var \Illuminate\Contracts\Auth\Authenticatable $user */
