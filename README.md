@@ -139,13 +139,16 @@ $registry->override(HttpStatus::FORBIDDEN, '没有访问权限');   // 覆盖 ap
 $registry->override(HttpStatus::FORBIDDEN, 'api::errors.403'); // 改为翻译键，跟随当前语言
 $registry->register(10001, '订单不存在', 'order');            // 单条注册
 $registry->registerMany([                                     // 批量注册：错误码为键，错误消息为值
-    10001 => '订单不存在',
     10002 => ['en' => 'Order paid', 'zh_CN' => '订单已支付'],
     10003 => 'order::errors.not_found',
 ], 'order');
+$registry->overrideMany([                                     // 批量覆盖已注册码（不改 owner）
+    403 => 'api::errors.403',
+    10001 => ['en' => 'Order missing', 'zh_CN' => '订单不存在'],
+]);
 ```
 
-`registerMany(array $definitions, string $owner = 'api')` 逐条沿用 `register()` 的校验规则（重复码、保留码 0、模块码段等），且先整体校验再写入：任一条失败时整个批次都不会生效。
+`registerMany(array $definitions, string $owner = 'api')` 逐条沿用 `register()` 的校验规则（重复码、保留码 0、模块码段等），且先整体校验再写入：任一条失败时整个批次都不会生效。`overrideMany(array $definitions)` 同样先整体校验（整数键、消息类型、code 已注册）再写入，任一条失败时整个批次都不会生效，且不会改变各 code 的 owner。
 
 ### 多语言错误消息
 

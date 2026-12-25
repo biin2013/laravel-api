@@ -163,4 +163,80 @@ class ErrorRegistryTest extends TestCase
 
         $this->assertSame([10001 => 'Existing'], $registry->all());
     }
+
+    public function test_batch_override_updates_multiple_registered_codes(): void
+    {
+        $registry = new ErrorCodeRegistry();
+        $registry->claimSegment('order', 10000, 10999);
+        $registry->registerMany([
+            10001 => 'Original 1',
+            10002 => 'Original 2',
+            10003 => 'Original 3',
+        ], 'order');
+
+        $registry->overrideMany([
+            10001 => 'refund::errors.not_found',
+            '10002' => ['en' => 'Order paid', 'zh_CN' => '订单已支付'],
+            10003 => 'Plain text',
+        ]);
+
+        $this->assertSame('refund::errors.not_found', $registry->definition(10001));
+        $this->assertSame('Order paid', $registry->message(10002, 'en'));
+        $this->assertSame('订单已支付', $registry->message(10002, 'zh_CN'));
+        $this->assertSame('Plain text', $registry->message(10003));
+        $this->assertSame('order', $registry->owner(10001));
+        $this->assertSame('order', $registry->owner(10002));
+    }
+
+    public function test_batch_override_is_atomic_on_unregistered_code(): void
+    {
+        $registry = new ErrorCodeRegistry();
+        $registry->register(10001, 'Original 1');
+        $registry->register(10002, 'Original 2');
+
+        try {
+            $registry->overrideMany([
+                10001 => 'Updated 1',
+                99999 => 'Not registered',
+            ]);
+            $this->fail('Expected OutOfBoundsException was not thrown.');
+        } catch (\OutOfBoundsException $e) {
+            $this->assertStringContainsString('[99999]', $e->getMessage());
+        }
+
+        $this->assertSame('Original 1', $registry->definition(10001));
+        $this->assertSame('Original 2', $registry->definition(10002));
+    }
+
+    public function test_batch_override_rejects_invalid_keys_and_messages(): void
+    {
+        $registry = new ErrorCodeRegistry();
+        $registry->register(10001, 'Original 1');
+
+        try {
+            $registry->overrideMany(['not-a-code' => 'Invalid']);
+            $this->fail('Expected InvalidArgumentException was not thrown.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('not-a-code', $e->getMessage());
+        }
+
+        try {
+            $registry->overrideMany([10001 => 123]);
+            $this->fail('Expected InvalidArgumentException was not thrown.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('[10001]', $e->getMessage());
+        }
+
+        $this->assertSame('Original 1', $registry->definition(10001));
+    }
+
+    public function test_batch_override_accepts_empty_array(): void
+    {
+        $registry = new ErrorCodeRegistry();
+        $registry->register(10001, 'Existing');
+
+        $registry->overrideMany([]);
+
+        $this->assertSame([10001 => 'Existing'], $registry->all());
+    }
 }

@@ -85,6 +85,44 @@ class ErrorCodeRegistry
         $this->messages[$code] = $message;
     }
 
+    /**
+     * Override messages of multiple already-registered codes at once.
+     *
+     * Every entry is validated (integer key, message definition, existing code)
+     * before any message is changed, so a failed batch leaves the registry
+     * unchanged. Owners and code segments are not affected.
+     *
+     * @param array<int|string, mixed> $definitions code => message
+     */
+    public function overrideMany(array $definitions): void
+    {
+        $normalized = [];
+        foreach ($definitions as $code => $message) {
+            $normalizedCode = is_int($code) ? $code : filter_var($code, FILTER_VALIDATE_INT);
+            if ($normalizedCode === false) {
+                throw new \InvalidArgumentException(
+                    sprintf('Invalid error code key [%s]; keys must be integers.', (string) $code)
+                );
+            }
+
+            if (!is_string($message) && !is_array($message)) {
+                throw new \InvalidArgumentException(
+                    sprintf('Error message for code [%d] must be a string or an array.', $normalizedCode)
+                );
+            }
+
+            if (!array_key_exists($normalizedCode, $this->messages)) {
+                throw new \OutOfBoundsException("Error code [{$normalizedCode}] is not registered; cannot override.");
+            }
+
+            $normalized[$normalizedCode] = $message;
+        }
+
+        foreach ($normalized as $code => $message) {
+            $this->override($code, $message);
+        }
+    }
+
     public function has(int $code): bool
     {
         return array_key_exists($code, $this->messages);
