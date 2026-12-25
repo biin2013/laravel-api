@@ -288,6 +288,88 @@ $manager->registerCode($this->name(), 10001, 'order::errors.not_found');
 
 也可在 `config/api.php` 的 `modules` 数组中直接列出模块类名进行注册。
 
+## 数据导入命令
+
+`php artisan api:data:import {file}` 从单个结构化 PHP 文件导入数据到数据库表：所有配置写在文件的 `config` 键、数据写在 `data` 键；按唯一字段判定插入或更新，支持树形结构、派生字段、删除未命中数据以及不可变字段保护。
+
+### 快速开始
+
+```php
+// database/data/categories.php
+<?php
+
+return [
+    'config' => [
+        'table' => 'categories',
+        'unique' => ['code'],
+        'parent_column' => 'parent_id',
+        'level_column' => 'level',
+        'path_column' => 'path',
+        'sort_column' => 'sort_order',
+        'computed' => [
+            'slug' => ['slug', '{name}'],
+            'path' => ['trim', '{_parent_path}/{code}', '/'],
+        ],
+    ],
+    'data' => [
+        ['code' => 'ROOT', 'name' => 'Root', 'children' => [
+            ['code' => 'CHILD', 'name' => 'Child'],
+        ]],
+    ],
+];
+```
+
+```bash
+php artisan api:data:import database/data/categories.php
+php artisan api:data:import database/data/categories.php --dry-run -v
+```
+
+输出：`Import complete: 2 inserted, 0 updated, 0 deleted.`；追加 `-v` 可查看逐行明细。
+
+### 配置项（全部写在 `config` 键下）
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `table` | 必填 | 目标表名 |
+| `unique` | 必填 | 唯一判定字段（一个或多个） |
+| `primary_key` | 自动探测 | 主键列；省略时从数据库索引（`primary`）/自增列/`id` 依次探测，无法唯一确定时报错；默认即不可变字段 |
+| `immutable` | `[primary_key]` | 更新时禁止变更的字段；导入值与原值不同即报错回滚 |
+| `update` | `null` | 命中已有行时更新的列；`null` = 除唯一与不可变字段外全部列，列列表 = 仅这些列，`[]` = 不更新任何列（仍计为 updated） |
+| `delete_missing` | `true` | 删除原表中本次既未插入也未更新的行；可用 `--delete-missing` / `--no-delete-missing` 覆盖 |
+| `soft_delete` | 自动探测 | 表存在 `deleted_at` 列时自动软删除；显式 `false` 可强制物理删除，`true` 要求表中存在 `deleted_at` |
+| `children_key` | `'children'` | 嵌套子节点键；`null` 关闭树形展开 |
+| `parent_column` | `null` | 存放父行主键的列 |
+| `parent_key` | `[unique[0]]` | 子行引用父行的字段（可多个） |
+| `level_column` / `path_column` / `sort_column` | `null` | 自动注入深度、唯一键路径、同级序号 |
+| `computed` | `[]` | 派生字段 |
+| `timestamps` | `true` | 按表实际列自动维护 `created_at` / `updated_at`（列不存在则跳过）；设 `false` 关闭 |
+| `connection` / `path_separator` / `max_depth` | `null` / `'/'` / `50` | 数据库连接、路径分隔符、最大树深度 |
+
+### 派生字段
+
+`computed` 的键是新增或覆盖的目标列名，值支持四种写法：
+
+| 写法 | 示例 | 说明 |
+| --- | --- | --- |
+| 占位符模板 | `'{code}-{name}'` | `{field}` 引用原始字段、其他派生字段或层级元数据 |
+| 内置解析器 | `['concat', '{code}', '-', '{name}']` | 内置 `concat`、`upper`、`lower`、`slug`、`trim`、`default`、`coalesce`、`int`、`float`、`bool`、`string`、`date`、`explode`、`first`、`replace`、`substr`、`hash`、`json`、`map` |
+| 自定义回调 | `fn (array $row, array $meta) => ...` | 支持闭包、`Class::method`、可调用对象，接收完整行与层级元数据 |
+| 常量 | `'pending'` | 直接写入固定值 |
+
+派生字段可相互引用（按需解析并检测循环依赖）；层级元数据占位符包括 `{_depth}`、`{_order}`、`{_path}`、`{_parent_path}`、`{_parent_key}`。派生字段本身也可作为唯一字段。
+
+### 唯一字段、更新与删除
+
+- 按 `unique` 匹配已有行：存在即更新，否则插入；**导入数据与表数据完全相同也视为更新**，因此不会被删除选项清理。同一文件内重复的唯一键按出现顺序依次生效。
+- `delete_missing` 默认为 `true`：删除原表中未命中的行；删除在全部 upsert 之后于同一事务内执行，存在 `parent_column` 时按子节点先于父节点的顺序删除，避免自引用外键冲突。`--no-delete-missing` 可临时关闭删除。
+- 表结构自动适配：主键列省略时自动探测；`created_at` / `updated_at` 仅在表中存在对应列时自动维护；存在 `deleted_at` 列时「删除未命中数据」自动转为软删除（仅处理未删除行，重新出现在导入文件中的软删除行会被恢复并计为 `updated`）。
+- `immutable` 默认为探测到的主键字段：更新已有行时不允许更换主键（或其他指定字段）；若导入数据给出不同值则报错并回滚整个事务。这些字段也会从更新列中自动排除。
+- 默认在单个数据库事务内执行，任一行出错即整体回滚；`--dry-run` 只统计不写库。
+
+### 树形结构
+
+嵌套数据按深度优先（父先于子）展平。配置 `parent_column` 后自动把父行主键写入该列；若父行不在本次文件中，会按 `parent_key` 对应的唯一字段回查数据库（支持平铺数据通过虚拟字段引用已有父行，如 `parent_key=['parent']` + `unique=['code']`，此时 `parent` 不落库）。`children_key` 可自定义子节点键名，`null` 关闭树形展开；`max_depth` 默认 50，用于防御循环引用。
+
 ## 测试
 
 ```bash

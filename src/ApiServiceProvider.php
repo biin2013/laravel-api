@@ -12,6 +12,7 @@ use Biin2013\LaravelApi\Concretes\SanctumTokenService;
 use Biin2013\LaravelApi\Concretes\SyncApiLogger;
 use Biin2013\LaravelApi\Console\ExportErrorCodesCommand;
 use Biin2013\LaravelApi\Console\GenerateErrorCodesCommand;
+use Biin2013\LaravelApi\Console\ImportDataCommand;
 use Biin2013\LaravelApi\Console\MakeModuleCommand;
 use Biin2013\LaravelApi\Contracts\ApiControllerContract;
 use Biin2013\LaravelApi\Contracts\ApiLoggerInterface;
@@ -133,6 +134,7 @@ class ApiServiceProvider extends ServiceProvider
                 MakeModuleCommand::class,
                 ExportErrorCodesCommand::class,
                 GenerateErrorCodesCommand::class,
+                ImportDataCommand::class,
             ]);
         }
 
