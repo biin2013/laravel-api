@@ -48,6 +48,35 @@ return [
     */
     'localization' => [
         'enabled' => env('API_LOCALIZATION_ENABLED', true),
+
+        /*
+         * Whether to resolve the language per-request from the client (via the
+         * Accept-Language header or an explicit value, see `source` below).
+         * When false, messages always follow the application's own locale
+         * (app.locale / App::setLocale()) and the SetLocale middleware is not
+         * registered. This switch is independent of `enabled`, which governs
+         * whether translation keys are resolved at all.
+         */
+        'negotiate' => env('API_LOCALIZATION_NEGOTIATE', true),
+
+        /*
+         * Locales a client may request per-request. Only these values (and
+         * their hyphen/underscore variants) are accepted; anything else is
+         * ignored and the default app.locale is kept. Add a language here
+         * together with its lang/vendor/api/{locale} translation files.
+         */
+        'supported_locales' => ['en', 'zh_CN'],
+
+        /*
+         * Where the request locale comes from:
+         *   - `accept`  : the Accept-Language header (REST standard, default)
+         *   - `param`   : an explicit query parameter, named by `param`
+         *   - `header`  : an explicit header, named by `header`
+         *   - `mixed`   : explicit value first, then Accept-Language
+         */
+        'source' => 'accept',
+        'param' => 'lang',
+        'header' => 'X-Locale',
     ],
 
     /*
@@ -264,6 +293,23 @@ return [
             'password' => \Biin2013\LaravelApi\Auth\PasswordLoginMethod::class,
         ],
         'allowed_methods' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | System config endpoint
+    |--------------------------------------------------------------------------
+    |
+    | A public endpoint exposing a small set of configuration flags the client
+    | needs before login (e.g. whether SMS or WeChat QR login are enabled).
+    | `enabled` registers GET {route}; `middleware` defaults to an empty list so
+    | the endpoint is publicly reachable, set to ['auth:sanctum'] to protect it.
+    |
+    */
+    'system_config' => [
+        'enabled' => true,
+        'route' => 'system/config',
+        'middleware' => [],
     ],
 
     /*

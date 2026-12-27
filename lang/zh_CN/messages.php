@@ -16,4 +16,5 @@ return [
     'wechat_qr_invalid' => '二维码登录票据无效',
     'wechat_qr_expired' => '二维码登录票据已过期',
     'wechat_qr_not_confirmed' => '尚未确认扫码登录',
+    'system_config' => '系统配置',
 ];

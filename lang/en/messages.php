@@ -16,4 +16,5 @@ return [
     'wechat_qr_invalid' => 'invalid QR login ticket',
     'wechat_qr_expired' => 'QR login ticket expired',
     'wechat_qr_not_confirmed' => 'QR login not yet confirmed',
+    'system_config' => 'system config',
 ];

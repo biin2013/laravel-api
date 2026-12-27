@@ -154,6 +154,38 @@ $registry->overrideMany([                                     // 批量覆盖已
 
 响应中的 `message` 默认通过 Laravel 的翻译器解析，语言直接取当前应用 locale：启动时来自 `config('app.locale')` / `app.fallback_locale`，运行中可用 `App::setLocale()` 切换（例如在自己的中间件里根据请求设置）。无需为本包额外配置语言。
 
+#### 按请求指定语言（语言协商）
+
+除手动 `App::setLocale()` 外，本包内置了请求级语言协商中间件 `SetLocale`（默认开启，`api.localization.negotiate`），会在 `api` 中间件组内、任何响应构建之前，根据客户端偏好调用 `App::setLocale()`，使该请求的**所有** message（成功、业务错误、401/404 等）都按目标语言输出：
+
+```http
+GET /system/config HTTP/1.1
+Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
+```
+
+```json
+{ "code": 0, "message": "系统配置", "data": [] }
+```
+
+语言来源（`api.localization.source`，默认 `accept`）：
+
+| source | 行为 |
+|--------|------|
+| `accept` | 按 `Accept-Language` 头解析（REST 标准，默认） |
+| `param`  | 按查询参数（`api.localization.param`，默认 `lang`），如 `?lang=zh_CN` |
+| `header` | 按请求头（`api.localization.header`，默认 `X-Locale`） |
+| `mixed`  | 显式值（`param` → `header`）优先，其次 `Accept-Language` |
+
+只有 `api.localization.supported_locales`（默认 `['en', 'zh_CN']`）白名单内的语言会被接受，`zh-CN` / `zh_CN` 等连字符、大小写变体自动归一化；不支持的、缺省的语言被静默忽略并回退到 `app.locale`，**不会抛错**。相关配置项：
+
+- `api.localization.negotiate`（`API_LOCALIZATION_NEGOTIATE`）：是否启用按请求协商，关闭后消息语言仅由应用自身 locale 决定。
+- `api.localization.supported_locales`：允许客户端请求的语言白名单。
+- `api.localization.source` / `param` / `header`：语言来源及取值位置。
+
+语言在响应结束后（`terminate`）自动还原为请求前的值，因此运行在 Swoole / RoadRunner / Octane 等长驻进程时，客户端语言也不会串到下一个请求。
+
+
+
 消息定义支持三种写法：
 
 ```php

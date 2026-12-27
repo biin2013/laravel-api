@@ -37,6 +37,7 @@ use Biin2013\LaravelApi\Contracts\WechatQrStoreInterface;
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
 use Biin2013\LaravelApi\Error\Handler as ApiHandler;
 use Biin2013\LaravelApi\Http\Middleware\ForceJsonRequest;
+use Biin2013\LaravelApi\Http\Middleware\SetLocale;
 use Biin2013\LaravelApi\Log\ApiLogMiddleware;
 use Biin2013\LaravelApi\Module\ModuleManager;
 use Biin2013\LaravelApi\Response\ResponseFactory;
@@ -179,6 +180,7 @@ class ApiServiceProvider extends ServiceProvider
         $this->registerLoginMethods();
         $this->loadRoutes();
         $this->loadLogReadRoutes();
+        $this->loadSystemConfigRoutes();
         $this->registerExceptionRendering();
 
         // Register modules declared in config after the container is ready.
@@ -201,6 +203,14 @@ class ApiServiceProvider extends ServiceProvider
         // never resolves a "login" redirect while building the exception.
         if (config('api.auth.force_json', true)) {
             $this->prependToApiGroup(ForceJsonRequest::class);
+        }
+
+        // Resolve the per-request locale before any response is built, so all
+        // envelope messages (including auth/404 failures) follow the client's
+        // language. Runs after ForceJsonRequest but still ahead of route
+        // middleware; order between the two is immaterial.
+        if (config('api.localization.negotiate', true)) {
+            $this->prependToApiGroup(SetLocale::class);
         }
 
         if (config('api.log.enabled', true)) {
@@ -359,5 +369,14 @@ class ApiServiceProvider extends ServiceProvider
         }
 
         Route::middleware('api')->group(__DIR__ . '/../routes/logs.php');
+    }
+
+    protected function loadSystemConfigRoutes(): void
+    {
+        if (!config('api.system_config.enabled', true)) {
+            return;
+        }
+
+        Route::middleware('api')->group(__DIR__ . '/../routes/system.php');
     }
 }

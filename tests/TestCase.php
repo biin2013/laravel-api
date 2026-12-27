@@ -24,5 +24,11 @@ abstract class TestCase extends Orchestra
         $app['config']->set('api.auth.enabled', false);
         $app['config']->set('api.log.enabled', false);
         $app['config']->set('app.debug', true);
+
+        // Per-request locale negotiation is opt-in per test: most feature tests
+        // assert that the application locale directly drives the message
+        // language, so the Accept-Language middleware must not override it.
+        // SetLocaleTest and the dedicated feature test re-enable it explicitly.
+        $app['config']->set('api.localization.negotiate', false);
     }
 }
