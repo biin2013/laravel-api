@@ -17,9 +17,13 @@
     }
   ],
   "require": {
-    "php": "^8.3",
+    "php": "^8.5",
     "laravel/framework": "^13.0",
     "laravel/sanctum": "^4.0"
+  },
+  "suggest": {
+    "overtrue/easy-sms": "Provider-agnostic SMS sender for verification codes (bind SmsSenderInterface to it).",
+    "overtrue/wechat": "WeChat SDK for QR login (bind WechatQrProviderInterface to it)."
   },
   "require-dev": {
     "larastan/larastan": "^3.16",

@@ -4,7 +4,7 @@
 
 ## 要求
 
-- PHP 8.3+
+- PHP 8.5+
 - Laravel 13
 - laravel/sanctum 4.x
 
@@ -206,25 +206,211 @@ php artisan api:error-codes --format=json
 
 所有异常（业务异常、校验失败、认证失败、未知异常）都会被统一 Handler 收敛为标准结构，无需在 Controller 里手动 try/catch。
 
-## 认证（Sanctum）
+## 认证（Sanctum + 多方式登录）
 
-用户模型需要使用 `Laravel\Sanctum\HasApiTokens` trait。发放 token：
+用户模型需要使用 `Laravel\Sanctum\HasApiTokens` trait。端点：
 
 ```
-POST /auth/token          { email, password }
-POST /auth/token/refresh  (Bearer token)
-DELETE /auth/token        (Bearer token)
+POST /auth/token              默认密码登录 { email, password }
+POST /auth/token/{method}     指定登录方式，如 /auth/token/sms
+POST /auth/token              { method: "sms", ... }   （字段名由 auth.method_field 配置）
+POST /auth/sms/code           请求短信验证码 { phone }（由 auth.routes.sms_code 开关，默认关闭）
+POST /auth/token/refresh      (Bearer token)
+DELETE /auth/token            (Bearer token)
 ```
 
-这三个端点分别是继承 `ApiController` 的单动作控制器（`IssueTokenController`、`RefreshTokenController`、`RevokeTokenController`），共用抽象基类 `AuthController`（位于 `src/Http/Controllers/`，注入 `TokenServiceInterface`）。
+`IssueTokenController` 根据请求中的方式名（路由参数 `{method}` 优先，其次 `auth.method_field` 字段，默认 `method`）从 `LoginMethodManager` 选取 `LoginMethodInterface` 实现：先执行该方式自定义的 `rules()` 校验，再调用 `authenticate()` 换取用户，最后统一通过 `TokenServiceInterface` 签发 Sanctum token。未指定方式时使用 `auth.default_method`（默认 `password`，即原有的 `Auth::attempt()` 行为），旧客户端无需改动。
 
-有效时间由 `config/api.php` 的 `auth.token_ttl`（分钟）控制，设为 `null` 表示永不过期。返回值（下列认证消息均为翻译键，随 `app.locale` 切换，英文保持原文，zh_CN 分别为「令牌已签发 / 令牌已刷新 / 令牌已吊销」，凭证错误为「凭证错误」）：
+返回值（下列认证消息均为翻译键，随 `app.locale` 切换，英文保持原文，zh_CN 分别为「令牌已签发 / 令牌已刷新 / 令牌已吊销」，凭证错误为「凭证错误」）：
 
 ```json
 { "code": 0, "message": "token issued", "data": { "access_token": "...", "token_type": "Bearer", "expires_in": 120 } }
 ```
 
-保护路由用 `auth:sanctum` 中间件。未认证（中间件拦截或控制器判空）统一返回 `code: 401`（消息 `Unauthenticated`，HTTP 状态仍为 200）。**任何 API 路由（`api` 中间件组、`auth:sanctum`、或 `Accept: application/json`）在缺少/无效 token 时都不会跳转到 `login` 页面**——客户端无需发送 `Accept: application/json` 也能拿到标准 401 信封。`api` 组会在认证前由 `auth.force_json`（默认开启）标记为 JSON 请求，因此即使宿主配置了 `redirectGuestsTo('login')` 却没有 `login` 路由，也不会因解析跳转而抛出 500。不在上述范围内的自定义 API 路径可用 `auth.api_paths` 声明。替换认证实现只需重新绑定 `TokenServiceInterface`。
+有效时间由 `config/api.php` 的 `auth.token_ttl`（分钟）控制，设为 `null` 表示永不过期。未知或被禁用的登录方式返回 `code: 400`（`api::messages.unsupported_login_method`），`authenticate()` 返回 `null` 返回 `code: 401`；方式实现也可抛 `ApiException` 返回自己的业务码（如验证码过期）。
+
+### 扩展与切换登录方式
+
+优先级为 **内置 `password` < `config/api.php` 的 `auth.methods` < 业务模块**，后者可覆盖前者实现切换。
+
+方式一：配置绑定（可用 `API_LOGIN_METHOD=sms` 切换默认方式）：
+
+```php
+// config/api.php
+'auth' => [
+    'method_field' => 'method',
+    'default_method' => env('API_LOGIN_METHOD', 'password'),
+    'methods' => [
+        'password' => App\Auth\PasswordLoginMethod::class,
+        'sms' => App\Auth\SmsLoginMethod::class,
+        'wechat_qr' => App\Auth\WechatQrLoginMethod::class,
+    ],
+    'allowed_methods' => null, // 如 ['sms', 'wechat_qr'] 可禁用密码登录
+],
+```
+
+方式二：业务模块实现 `LoginMethodProviderInterface`（或调用 `ModuleManager::registerLoginMethod()`）：
+
+```php
+use Biin2013\LaravelApi\Auth\AbstractLoginMethod;
+use Biin2013\LaravelApi\Contracts\LoginMethodProviderInterface;
+use Biin2013\LaravelApi\Contracts\ModuleInterface;
+use Biin2013\LaravelApi\Module\ModuleManager;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Http\Request;
+
+class SmsLoginMethod extends AbstractLoginMethod
+{
+    public function name(): string { return 'sms'; }
+
+    public function rules(): array
+    {
+        return ['phone' => ['required'], 'code' => ['required', 'digits:6']];
+    }
+
+    public function authenticate(Request $request): ?Authenticatable
+    {
+        // 校验短信验证码并返回用户；失败返回 null（401）或抛 ApiException（自定义业务码）
+        return $this->verifySmsCode($request->input('phone'), $request->input('code'));
+    }
+}
+
+class AuthModule implements ModuleInterface, LoginMethodProviderInterface
+{
+    public function name(): string { return 'auth'; }
+    public function codeRange(): array { return ['start' => 20000, 'end' => 20999]; }
+    public function register(ModuleManager $manager): void {}
+    public function boot(ModuleManager $manager): void {}
+
+    public function loginMethods(): array
+    {
+        return [
+            'sms' => SmsLoginMethod::class,
+            'wechat_qr' => WechatQrLoginMethod::class,  // 第三方 OAuth 同理
+            'password' => CustomPasswordLoginMethod::class, // 同名即切换内置实现
+        ];
+    }
+}
+```
+
+登录方式只需返回 `Authenticatable`，本包负责签发/刷新/吊销 token，因此微信扫码、手机验证码、第三方 OAuth 等均可按相同契约接入；扫码类业务可先用自有端点下发二维码/票据，再由 `/auth/token` 用扫码结果换取 token。模块也可通过 `app(LoginMethodManager::class)->setDefault('sms')` 切换默认方式。
+
+### 内置短信验证码登录
+
+本包内置了 `SmsLoginMethod`（方法名 `sms`）与配套的 `SmsCodeService`，覆盖验证码生成、存储、单次消费、有效期与防重发（cooldown）。**短信发送本身不内置任何服务商 SDK**——它通过 `SmsSenderInterface` 抽象，宿主应用需绑定一个真实发送实现（推荐 `overtrue/easy-sms`，已列在 `composer.json` 的 `suggest`）。未绑定时使用 `NullSmsSender` 占位，调用发送会抛出明确异常。
+
+安全设计：
+
+- **验证码只存哈希**：明文验证码仅在生成与发送阶段存在，落库/落缓存的是单向哈希（SHA-256），比对用 `hash_equals` 常量时间比较。
+- **短信序列号（serial）**：每次下发生成一个随机 `serial` 返回给客户端；验证时客户端提交 `{ serial, code }`，服务端凭序列号定位记录再比对哈希，而非按手机号枚举查找。
+- **存储驱动可配置**：`api.auth.sms.driver` 支持 `database`（默认，`SmsCode` 表）与 `cache`（Laravel 缓存），两者实现 `SmsCodeStoreInterface`，宿主也可绑定自定义存储。
+
+启用步骤：
+
+1. 安装短信库并绑定发送实现：
+
+```php
+composer require overtrue/easy-sms
+
+// AppServiceProvider::register()
+use Biin2013\LaravelApi\Contracts\SmsSenderInterface;
+use App\Support\EasySmsSender; // 你的实现，内部调用 easy-sms
+$this->app->bind(SmsSenderInterface::class, EasySmsSender::class);
+```
+
+2. 发布并执行迁移创建验证码表（仅 `driver=database` 需要，表名由 `api.auth.sms.table` 配置）：
+
+```bash
+php artisan vendor:publish --tag=api-migrations
+php artisan migrate
+```
+
+3. 在配置中启用短信登录方式与验证码下发端点：
+
+```php
+// config/api.php
+'auth' => [
+    'routes' => ['sms_code' => true],       // 开启 POST /auth/sms/code
+    'methods' => [
+        'password' => \Biin2013\LaravelApi\Auth\PasswordLoginMethod::class,
+    ],
+    // 'default_method' => env('API_LOGIN_METHOD', 'sms'), // 可选：切换默认方式
+    'sms' => [
+        'enabled'      => true,      // 短信登录总开关（关闭则 /auth/token/sms 返回 400，下发端点也不加载）
+        'phone_field'  => 'phone',   // 手机号字段名
+        'purpose'      => 'login',   // 验证码用途标识
+        'length'       => 6,         // 验证码位数
+        'numeric'      => true,      // 是否纯数字
+        'ttl'          => 5,         // 有效期（分钟）
+        'cooldown'     => 60,        // 重发间隔（秒）
+        'driver'       => 'database',// 存储驱动：database / cache
+        'table'        => 'sms_codes',
+        'cache_store'  => null,
+        'cache_prefix' => 'sms_code',
+    ],
+],
+```
+
+`auth.sms.enabled` 是短信登录的**总开关**：设为 `true` 时自动注册 `SmsLoginMethod` 并加载下发端点（无需再往 `auth.methods` 里手动加 `sms`）；设为 `false`（默认）时，`POST /auth/token/sms` 返回 `code: 400`（`unsupported_login_method`），`POST /auth/sms/code` 端点也不加载。可在运行时翻转该配置即时开关短信登录，而不用改代码。
+
+调用流程：客户端先 `POST /auth/sms/code` 下发验证码，响应 `data.serial` 返回序列号；再用 `POST /auth/token/sms`（或 `{ method: "sms" }`）提交 `{ phone, serial, code }` 换取 token。验证码校验通过后，`SmsLoginMethod` 通过默认 guard 的 user provider（`retrieveByCredentials`）按 `phone_field` 字段解析用户。验证码错误/序列号不存在/手机号不匹配返回 `code: 422`（消息 `sms_code_invalid`），过期返回 `sms_code_expired`，重发过快返回 `code: 429`（`sms_code_too_soon`）。
+
+### 内置微信扫码登录
+
+本包内置了 `WechatQrLoginMethod`（方法名 `wechat_qr`）与配套的 `WechatQrService`，覆盖票据（scene id）生成、状态流转（待扫 / 已扫 / 已确认）、有效期与单次消费。**二维码生成与扫码结果查询不内置任何微信 SDK**——它通过 `WechatQrProviderInterface` 抽象，宿主应用需绑定真实实现（推荐 `overtrue/wechat`，即 easywechat）。未绑定时使用 `NullWechatQrProvider` 占位，调用会抛出明确异常。
+
+两段式（三段端点）流程：
+
+1. `POST /auth/wechat/qr` — 生成票据并返回二维码内容 `{ scene_id, url, expires_in }`
+2. `POST /auth/wechat/qr/status` — 轮询扫码状态 `{ scene_id, status }`（`pending` / `scanned` / `confirmed`）
+3. `POST /auth/token/wechat_qr` — 用户确认后凭 `scene_id` 换取 token
+
+启用步骤：
+
+1. 安装微信库并绑定 Provider 实现：
+
+```php
+composer require overtrue/wechat
+
+// AppServiceProvider::register()
+use Biin2013\LaravelApi\Contracts\WechatQrProviderInterface;
+use App\Support\EasyWechatQrProvider; // 你的实现，内部调用 easywechat
+$this->app->bind(WechatQrProviderInterface::class, EasyWechatQrProvider::class);
+```
+
+2. 发布并执行迁移创建票据表（仅 `driver=database` 需要，表名由 `api.auth.wechat_qr.table` 配置）：
+
+```bash
+php artisan vendor:publish --tag=api-migrations
+php artisan migrate
+```
+
+3. 在配置中启用微信扫码登录方式与二维码端点：
+
+```php
+// config/api.php
+'auth' => [
+    'routes' => ['wechat_qr' => true],   // 开启 POST /auth/wechat/qr 与 /auth/wechat/qr/status
+    'methods' => [
+        'password' => \Biin2013\LaravelApi\Auth\PasswordLoginMethod::class,
+    ],
+    'wechat_qr' => [
+        'enabled'      => true,             // 微信扫码登录总开关（关闭则 /auth/token/wechat_qr 返回 400，二维码端点也不加载）
+        'openid_field' => 'wechat_openid',  // 用户表中存微信 openid 的字段名
+        'ttl'          => 300,              // 票据有效期（秒）
+        'driver'       => 'database',       // 存储驱动：database / cache
+        'table'        => 'wechat_qr_tickets',
+        'cache_store'  => null,
+        'cache_prefix' => 'wechat_qr_ticket',
+    ],
+],
+```
+
+`auth.wechat_qr.enabled` 是微信扫码登录的**总开关**：设为 `true` 时自动注册 `WechatQrLoginMethod` 并加载二维码/状态端点（无需再往 `auth.methods` 里手动加 `wechat_qr`）；设为 `false`（默认）时，`POST /auth/token/wechat_qr` 返回 `code: 400`，二维码端点也不加载。可在运行时翻转该配置即时开关扫码登录。
+
+`WechatQrLoginMethod::authenticate()` 会先向微信同步一次扫码状态（即使用户跳过了状态轮询直接换 token 也能命中刚完成的扫码），再通过默认 guard 的 user provider（`retrieveByCredentials`）按 `openid_field` 字段查找用户。票据无效返回 `code: 422`（`wechat_qr_invalid`），过期返回 `wechat_qr_expired`，尚未确认返回 `wechat_qr_not_confirmed`。宿主 `User` 模型需提供按 openid 检索的能力（如 `wechat_openid` 字段唯一）。
+
+保护路由用 `auth:sanctum` 中间件。未认证（中间件拦截或控制器判空）统一返回 `code: 401`（消息 `Unauthenticated`，HTTP 状态仍为 200）。**任何 API 路由（`api` 中间件组、`auth:sanctum`、或 `Accept: application/json`）在缺少/无效 token 时都不会跳转到 `login` 页面**——客户端无需发送 `Accept: application/json` 也能拿到标准 401 信封。`api` 组会在认证前由 `auth.force_json`（默认开启）标记为 JSON 请求，因此即使宿主配置了 `redirectGuestsTo('login')` 却没有 `login` 路由，也不会因解析跳转而抛出 500。不在上述范围内的自定义 API 路径可用 `auth.api_paths` 声明。替换 token 签发实现只需重新绑定 `TokenServiceInterface`。
 
 ## API 日志
 

@@ -171,8 +171,99 @@ return [
             'issue'   => true,
             'refresh' => true,
             'revoke'  => true,
+            'sms_code' => false,
+            'wechat_qr' => false,
         ],
         'credentials' => ['email', 'password'],
+
+        /*
+         * SMS verification-code login.
+         *
+         * `enabled` is the master switch for this login method: when false the
+         * SmsLoginMethod is not registered (POST /auth/token/sms returns 400)
+         * and the code-request endpoint is not loaded. Flip it at runtime to
+         * turn the whole SMS login on/off without touching `auth.methods`.
+         *
+         * `phone_field` names the request field carrying the phone number;
+         * `purpose` tags code records so login codes do not collide with other
+         * flows. `length` / `numeric` control generated codes, `ttl` is the
+         * code lifetime in minutes and `cooldown` the minimum seconds between
+         * two sends to the same number.
+         *
+         * `driver` selects the code store: `database` (SmsCode model, table
+         * `table`) or `cache` (Laravel cache store `cache_store` with key
+         * prefix `cache_prefix`). Codes are always stored as a one-way hash
+         * and addressed by a public `serial` returned on send.
+         *
+         * Sending is delegated to an SmsSenderInterface implementation bound
+         * by the host application (e.g. overtrue/easy-sms); the package ships
+         * no provider integration.
+         */
+        'sms' => [
+            'enabled' => false,
+            'phone_field' => 'phone',
+            'purpose' => 'login',
+            'length' => 6,
+            'numeric' => true,
+            'ttl' => 5,
+            'cooldown' => 60,
+            'driver' => 'database',
+            'table' => 'sms_codes',
+            'cache_store' => null,
+            'cache_prefix' => 'sms_code',
+        ],
+
+        /*
+         * WeChat QR login.
+         *
+         * `enabled` is the master switch for this login method: when false the
+         * WechatQrLoginMethod is not registered (POST /auth/token/wechat_qr
+         * returns 400) and the QR endpoints are not loaded. Flip it at runtime
+         * to turn the whole QR login on/off without touching `auth.methods`.
+         *
+         * A two-phase flow: `POST /auth/wechat/qr` creates a ticket (scene id)
+         * and returns the QR content; after the user scans and confirms,
+         * `POST /auth/wechat/qr/status` reports the scan state and
+         * `POST /auth/token/wechat_qr` exchanges the scene id for a token.
+         *
+         * `openid_field` names the credential field used to look up the local
+         * user by WeChat openid; `ttl` is the ticket lifetime in seconds and
+         * `driver` selects the ticket store (`database` table `table`, or
+         * `cache` store `cache_store` with key prefix `cache_prefix`).
+         *
+         * The QR creation and scan resolution are delegated to a
+         * WechatQrProviderInterface implementation bound by the host
+         * application (e.g. overtrue/wechat); the package ships no SDK
+         * integration.
+         */
+        'wechat_qr' => [
+            'enabled' => false,
+            'openid_field' => 'wechat_openid',
+            'ttl' => 300,
+            'driver' => 'database',
+            'table' => 'wechat_qr_tickets',
+            'cache_store' => null,
+            'cache_prefix' => 'wechat_qr_ticket',
+        ],
+
+        /*
+         * Multi-method login.
+         *
+         * `method_field` names the request field carrying the login method.
+         * `default_method` is used when that field is absent (set via
+         * API_LOGIN_METHOD to switch the default without code changes).
+         * `methods` maps method names to LoginMethodInterface implementations;
+         * business modules may add or replace methods at boot via
+         * LoginMethodProviderInterface or ModuleManager::registerLoginMethod().
+         * `allowed_methods` optionally restricts which methods may be used
+         * (null = all registered methods).
+         */
+        'method_field' => 'method',
+        'default_method' => env('API_LOGIN_METHOD', 'password'),
+        'methods' => [
+            'password' => \Biin2013\LaravelApi\Auth\PasswordLoginMethod::class,
+        ],
+        'allowed_methods' => null,
     ],
 
     /*

@@ -2,11 +2,21 @@
 
 namespace Biin2013\LaravelApi;
 
+use Biin2013\LaravelApi\Auth\LoginMethodManager;
+use Biin2013\LaravelApi\Auth\PasswordLoginMethod;
+use Biin2013\LaravelApi\Auth\SmsLoginMethod;
+use Biin2013\LaravelApi\Auth\WechatQrLoginMethod;
+use Biin2013\LaravelApi\Auth\CacheSmsCodeStore;
+use Biin2013\LaravelApi\Auth\CacheWechatQrStore;
+use Biin2013\LaravelApi\Auth\DatabaseSmsCodeStore;
+use Biin2013\LaravelApi\Auth\DatabaseWechatQrStore;
 use Biin2013\LaravelApi\Concretes\DatabaseApiLogger;
 use Biin2013\LaravelApi\Concretes\DatabaseApiLogReader;
 use Biin2013\LaravelApi\Concretes\DefaultApiController;
 use Biin2013\LaravelApi\Concretes\FileApiLogger;
 use Biin2013\LaravelApi\Concretes\FileApiLogReader;
+use Biin2013\LaravelApi\Concretes\NullSmsSender;
+use Biin2013\LaravelApi\Concretes\NullWechatQrProvider;
 use Biin2013\LaravelApi\Concretes\QueuedApiLogger;
 use Biin2013\LaravelApi\Concretes\SanctumTokenService;
 use Biin2013\LaravelApi\Concretes\SyncApiLogger;
@@ -19,7 +29,11 @@ use Biin2013\LaravelApi\Contracts\ApiLoggerInterface;
 use Biin2013\LaravelApi\Contracts\ApiLogReaderInterface;
 use Biin2013\LaravelApi\Contracts\ApiLogWriterInterface;
 use Biin2013\LaravelApi\Contracts\ResponseInterface;
+use Biin2013\LaravelApi\Contracts\SmsCodeStoreInterface;
+use Biin2013\LaravelApi\Contracts\SmsSenderInterface;
 use Biin2013\LaravelApi\Contracts\TokenServiceInterface;
+use Biin2013\LaravelApi\Contracts\WechatQrProviderInterface;
+use Biin2013\LaravelApi\Contracts\WechatQrStoreInterface;
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
 use Biin2013\LaravelApi\Error\Handler as ApiHandler;
 use Biin2013\LaravelApi\Http\Middleware\ForceJsonRequest;
@@ -72,6 +86,27 @@ class ApiServiceProvider extends ServiceProvider
 
         // Contracts bound to default implementations, replaceable by host app.
         $this->app->bind(TokenServiceInterface::class, SanctumTokenService::class);
+        $this->app->bind(SmsSenderInterface::class, NullSmsSender::class);
+        $this->app->bind(SmsCodeStoreInterface::class, function ($app) {
+            return match ($app['config']->get('api.auth.sms.driver', 'database')) {
+                'cache' => new CacheSmsCodeStore($app->make('cache')->store(
+                    $app['config']->get('api.auth.sms.cache_store')
+                )),
+                default => new DatabaseSmsCodeStore(),
+            };
+        });
+        $this->app->bind(WechatQrProviderInterface::class, NullWechatQrProvider::class);
+        $this->app->bind(WechatQrStoreInterface::class, function ($app) {
+            return match ($app['config']->get('api.auth.wechat_qr.driver', 'database')) {
+                'cache' => new CacheWechatQrStore($app->make('cache')->store(
+                    $app['config']->get('api.auth.wechat_qr.cache_store')
+                )),
+                default => new DatabaseWechatQrStore(),
+            };
+        });
+        $this->app->singleton(LoginMethodManager::class, function ($app) {
+            return new LoginMethodManager($app);
+        });
         // Storage writer: chosen by driver. Replaceable by host app.
         $this->app->bind(ApiLogWriterInterface::class, function ($app) {
             return match ($app['config']->get('api.log.driver', 'database')) {
@@ -141,6 +176,7 @@ class ApiServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
         $this->loadTranslationsFrom(__DIR__ . '/../lang', 'api');
         $this->registerMiddleware();
+        $this->registerLoginMethods();
         $this->loadRoutes();
         $this->loadLogReadRoutes();
         $this->registerExceptionRendering();
@@ -265,6 +301,44 @@ class ApiServiceProvider extends ServiceProvider
         }
 
         return false;
+    }
+
+    /**
+     * Load login methods from configuration: built-in defaults first, then
+     * configured implementations (which may override the defaults). Modules
+     * are registered later in the `booted` callback and can override again.
+     *
+     * The built-in SMS and WeChat QR methods are registered only when their
+     * respective `enabled` switch is on, so each can be turned on/off at
+     * runtime without editing `auth.methods`.
+     */
+    protected function registerLoginMethods(): void
+    {
+        $manager = $this->app->make(LoginMethodManager::class);
+        $default = config('api.auth.default_method', 'password');
+        $manager->setDefault(is_string($default) && trim($default) !== '' ? $default : 'password');
+
+        if (!array_key_exists('password', $manager->all())) {
+            $manager->register(PasswordLoginMethod::class);
+        }
+
+        // Optional built-in methods, gated by their `enabled` switch.
+        if (config('api.auth.sms.enabled', false)) {
+            $manager->register(SmsLoginMethod::class);
+        }
+        if (config('api.auth.wechat_qr.enabled', false)) {
+            $manager->register(WechatQrLoginMethod::class);
+        }
+
+        foreach ((array) config('api.auth.methods', []) as $name => $method) {
+            $manager->register($method, override: true, name: is_string($name) ? $name : null);
+        }
+
+        $allowed = config('api.auth.allowed_methods');
+        if (is_array($allowed)) {
+            /** @var list<string> $allowed */
+            $manager->allow($allowed);
+        }
     }
 
     protected function loadRoutes(): void

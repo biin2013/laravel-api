@@ -2,6 +2,9 @@
 
 namespace Biin2013\LaravelApi\Module;
 
+use Biin2013\LaravelApi\Auth\LoginMethodManager;
+use Biin2013\LaravelApi\Contracts\LoginMethodInterface;
+use Biin2013\LaravelApi\Contracts\LoginMethodProviderInterface;
 use Biin2013\LaravelApi\Contracts\ModuleInterface;
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
 use Biin2013\LaravelApi\Error\Exceptions\DuplicateCodeException;
@@ -52,12 +55,31 @@ class ModuleManager
         $module->register($this);
         $this->modules[$name] = $module;
 
+        if ($module instanceof LoginMethodProviderInterface) {
+            foreach ($module->loginMethods() as $methodName => $method) {
+                $this->registerLoginMethod($method, override: true, name: $methodName);
+            }
+        }
+
         // If boot has already run (late module package), boot this one now.
         if ($this->booted) {
             $module->boot($this);
         }
 
         return $module;
+    }
+
+    /**
+     * Register a login method contributed by a module (or anywhere at runtime).
+     *
+     * @param LoginMethodInterface|string $method
+     */
+    public function registerLoginMethod(
+        LoginMethodInterface|string $method,
+        bool $override = false,
+        ?string $name = null,
+    ): LoginMethodInterface {
+        return $this->app->make(LoginMethodManager::class)->register($method, $override, $name);
     }
 
     public function has(string $name): bool
