@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Tests\Feature;
 
-use Biin2013\LaravelApi\Auth\LoginMethodManager;
+use Biin2013\LaravelApi\Auth\Services\LoginMethodManager;
 use Biin2013\LaravelApi\Tests\TestCase;
 
 class SmsLoginToggleTest extends TestCase

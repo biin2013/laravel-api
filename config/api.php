@@ -290,7 +290,7 @@ return [
         'method_field' => 'method',
         'default_method' => env('API_LOGIN_METHOD', 'password'),
         'methods' => [
-            'password' => \Biin2013\LaravelApi\Auth\PasswordLoginMethod::class,
+            'password' => \Biin2013\LaravelApi\Auth\LoginMethods\PasswordLoginMethod::class,
         ],
         'allowed_methods' => null,
     ],

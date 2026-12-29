@@ -1,7 +1,8 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\LoginMethods;
 
+use Biin2013\LaravelApi\Auth\Services\SmsCodeService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;

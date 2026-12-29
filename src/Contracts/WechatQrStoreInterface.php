@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Contracts;
 
-use Biin2013\LaravelApi\Auth\WechatQrTicket;
+use Biin2013\LaravelApi\Auth\ValueObjects\WechatQrTicket;
 
 /**
  * Storage backend for WeChat QR login tickets.

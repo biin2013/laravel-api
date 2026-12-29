@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Http\Controllers;
 
-use Biin2013\LaravelApi\Auth\WechatQrService;
+use Biin2013\LaravelApi\Auth\Services\WechatQrService;
 use Biin2013\LaravelApi\Response\ApiResponse;
 use Illuminate\Http\Request;
 

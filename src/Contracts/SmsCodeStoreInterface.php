@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Contracts;
 
-use Biin2013\LaravelApi\Auth\SmsCodeRecord;
+use Biin2013\LaravelApi\Auth\ValueObjects\SmsCodeRecord;
 
 /**
  * Storage backend for SMS verification codes.

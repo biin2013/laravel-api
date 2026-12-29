@@ -1,6 +1,6 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\Services;
 
 use Biin2013\LaravelApi\Auth\Exceptions\DuplicateLoginMethodException;
 use Biin2013\LaravelApi\Contracts\LoginMethodInterface;

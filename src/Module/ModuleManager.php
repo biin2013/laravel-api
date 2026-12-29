@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Module;
 
-use Biin2013\LaravelApi\Auth\LoginMethodManager;
+use Biin2013\LaravelApi\Auth\Services\LoginMethodManager;
 use Biin2013\LaravelApi\Contracts\LoginMethodInterface;
 use Biin2013\LaravelApi\Contracts\LoginMethodProviderInterface;
 use Biin2013\LaravelApi\Contracts\ModuleInterface;

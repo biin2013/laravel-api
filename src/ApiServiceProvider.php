@@ -2,14 +2,14 @@
 
 namespace Biin2013\LaravelApi;
 
-use Biin2013\LaravelApi\Auth\LoginMethodManager;
-use Biin2013\LaravelApi\Auth\PasswordLoginMethod;
-use Biin2013\LaravelApi\Auth\SmsLoginMethod;
-use Biin2013\LaravelApi\Auth\WechatQrLoginMethod;
-use Biin2013\LaravelApi\Auth\CacheSmsCodeStore;
-use Biin2013\LaravelApi\Auth\CacheWechatQrStore;
-use Biin2013\LaravelApi\Auth\DatabaseSmsCodeStore;
-use Biin2013\LaravelApi\Auth\DatabaseWechatQrStore;
+use Biin2013\LaravelApi\Auth\LoginMethods\PasswordLoginMethod;
+use Biin2013\LaravelApi\Auth\LoginMethods\SmsLoginMethod;
+use Biin2013\LaravelApi\Auth\LoginMethods\WechatQrLoginMethod;
+use Biin2013\LaravelApi\Auth\Services\LoginMethodManager;
+use Biin2013\LaravelApi\Auth\Stores\CacheSmsCodeStore;
+use Biin2013\LaravelApi\Auth\Stores\CacheWechatQrStore;
+use Biin2013\LaravelApi\Auth\Stores\DatabaseSmsCodeStore;
+use Biin2013\LaravelApi\Auth\Stores\DatabaseWechatQrStore;
 use Biin2013\LaravelApi\Concretes\DatabaseApiLogger;
 use Biin2013\LaravelApi\Concretes\DatabaseApiLogReader;
 use Biin2013\LaravelApi\Concretes\DefaultApiController;
@@ -24,6 +24,7 @@ use Biin2013\LaravelApi\Console\ExportErrorCodesCommand;
 use Biin2013\LaravelApi\Console\GenerateErrorCodesCommand;
 use Biin2013\LaravelApi\Console\ImportDataCommand;
 use Biin2013\LaravelApi\Console\MakeModuleCommand;
+use Biin2013\LaravelApi\Console\MakeServiceCommand;
 use Biin2013\LaravelApi\Contracts\ApiControllerContract;
 use Biin2013\LaravelApi\Contracts\ApiLoggerInterface;
 use Biin2013\LaravelApi\Contracts\ApiLogReaderInterface;
@@ -168,6 +169,7 @@ class ApiServiceProvider extends ServiceProvider
 
             $this->commands([
                 MakeModuleCommand::class,
+                MakeServiceCommand::class,
                 ExportErrorCodesCommand::class,
                 GenerateErrorCodesCommand::class,
                 ImportDataCommand::class,

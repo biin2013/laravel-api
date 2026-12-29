@@ -284,7 +284,7 @@ DELETE /auth/token            (Bearer token)
 方式二：业务模块实现 `LoginMethodProviderInterface`（或调用 `ModuleManager::registerLoginMethod()`）：
 
 ```php
-use Biin2013\LaravelApi\Auth\AbstractLoginMethod;
+use Biin2013\LaravelApi\Auth\LoginMethods\AbstractLoginMethod;
 use Biin2013\LaravelApi\Contracts\LoginMethodProviderInterface;
 use Biin2013\LaravelApi\Contracts\ModuleInterface;
 use Biin2013\LaravelApi\Module\ModuleManager;
@@ -364,7 +364,7 @@ php artisan migrate
 'auth' => [
     'routes' => ['sms_code' => true],       // 开启 POST /auth/sms/code
     'methods' => [
-        'password' => \Biin2013\LaravelApi\Auth\PasswordLoginMethod::class,
+        'password' => \Biin2013\LaravelApi\Auth\LoginMethods\PasswordLoginMethod::class,
     ],
     // 'default_method' => env('API_LOGIN_METHOD', 'sms'), // 可选：切换默认方式
     'sms' => [
@@ -424,7 +424,7 @@ php artisan migrate
 'auth' => [
     'routes' => ['wechat_qr' => true],   // 开启 POST /auth/wechat/qr 与 /auth/wechat/qr/status
     'methods' => [
-        'password' => \Biin2013\LaravelApi\Auth\PasswordLoginMethod::class,
+        'password' => \Biin2013\LaravelApi\Auth\LoginMethods\PasswordLoginMethod::class,
     ],
     'wechat_qr' => [
         'enabled'      => true,             // 微信扫码登录总开关（关闭则 /auth/token/wechat_qr 返回 400，二维码端点也不加载）

@@ -1,7 +1,8 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\Services;
 
+use Biin2013\LaravelApi\Auth\ValueObjects\SmsCodeRecord;
 use Biin2013\LaravelApi\Contracts\SmsCodeStoreInterface;
 use Biin2013\LaravelApi\Contracts\SmsSenderInterface;
 use Biin2013\LaravelApi\Error\ApiException;

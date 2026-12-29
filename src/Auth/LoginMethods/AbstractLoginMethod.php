@@ -1,6 +1,6 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\LoginMethods;
 
 use Biin2013\LaravelApi\Contracts\LoginMethodInterface;
 use Biin2013\LaravelApi\Error\ApiException;

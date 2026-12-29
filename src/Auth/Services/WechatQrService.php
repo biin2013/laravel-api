@@ -1,7 +1,8 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\Services;
 
+use Biin2013\LaravelApi\Auth\ValueObjects\WechatQrTicket;
 use Biin2013\LaravelApi\Contracts\WechatQrProviderInterface;
 use Biin2013\LaravelApi\Contracts\WechatQrStoreInterface;
 use Biin2013\LaravelApi\Error\ApiException;

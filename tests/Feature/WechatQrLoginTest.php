@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Tests\Feature;
 
-use Biin2013\LaravelApi\Auth\WechatQrTicketModel;
+use Biin2013\LaravelApi\Auth\Models\WechatQrTicketModel;
 use Biin2013\LaravelApi\Contracts\TokenServiceInterface;
 use Biin2013\LaravelApi\Contracts\WechatQrProviderInterface;
 use Biin2013\LaravelApi\Tests\Fixtures\FakeWechatQrProvider;

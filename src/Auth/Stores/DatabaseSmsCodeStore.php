@@ -1,7 +1,9 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\Stores;
 
+use Biin2013\LaravelApi\Auth\Models\SmsCode;
+use Biin2013\LaravelApi\Auth\ValueObjects\SmsCodeRecord;
 use Biin2013\LaravelApi\Contracts\SmsCodeStoreInterface;
 
 /**

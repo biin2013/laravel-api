@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Http\Controllers;
 
-use Biin2013\LaravelApi\Auth\SmsCodeService;
+use Biin2013\LaravelApi\Auth\Services\SmsCodeService;
 use Biin2013\LaravelApi\Response\ApiResponse;
 use Biin2013\LaravelApi\Support\HttpStatus;
 use Illuminate\Http\Request;

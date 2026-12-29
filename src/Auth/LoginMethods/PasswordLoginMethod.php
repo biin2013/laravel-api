@@ -1,6 +1,6 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\LoginMethods;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;

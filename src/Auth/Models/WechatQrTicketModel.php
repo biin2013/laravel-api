@@ -1,6 +1,6 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\Models;
 
 use Illuminate\Database\Eloquent\Model;
 

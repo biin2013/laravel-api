@@ -3,8 +3,8 @@
 namespace Biin2013\LaravelApi\Tests\Unit;
 
 use Biin2013\LaravelApi\Auth\Exceptions\DuplicateLoginMethodException;
-use Biin2013\LaravelApi\Auth\LoginMethodManager;
-use Biin2013\LaravelApi\Auth\PasswordLoginMethod;
+use Biin2013\LaravelApi\Auth\Services\LoginMethodManager;
+use Biin2013\LaravelApi\Auth\LoginMethods\PasswordLoginMethod;
 use Biin2013\LaravelApi\Error\ApiException;
 use Biin2013\LaravelApi\Tests\TestCase;
 use InvalidArgumentException;
@@ -111,7 +111,7 @@ class LoginMethodManagerTest extends TestCase
     }
 }
 
-class FakeLoginMethod extends \Biin2013\LaravelApi\Auth\AbstractLoginMethod
+class FakeLoginMethod extends \Biin2013\LaravelApi\Auth\LoginMethods\AbstractLoginMethod
 {
     public function __construct(protected string $methodName)
     {

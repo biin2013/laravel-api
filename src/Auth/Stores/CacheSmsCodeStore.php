@@ -1,7 +1,8 @@
 <?php
 
-namespace Biin2013\LaravelApi\Auth;
+namespace Biin2013\LaravelApi\Auth\Stores;
 
+use Biin2013\LaravelApi\Auth\ValueObjects\SmsCodeRecord;
 use Biin2013\LaravelApi\Contracts\SmsCodeStoreInterface;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Carbon;

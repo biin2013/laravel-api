@@ -2,8 +2,8 @@
 
 namespace Biin2013\LaravelApi\Tests\Feature;
 
-use Biin2013\LaravelApi\Auth\SmsCode;
-use Biin2013\LaravelApi\Auth\SmsCodeRecord;
+use Biin2013\LaravelApi\Auth\Models\SmsCode;
+use Biin2013\LaravelApi\Auth\ValueObjects\SmsCodeRecord;
 use Biin2013\LaravelApi\Contracts\SmsSenderInterface;
 use Biin2013\LaravelApi\Contracts\TokenServiceInterface;
 use Biin2013\LaravelApi\Tests\Fixtures\FakeSmsSender;

@@ -2,7 +2,7 @@
 
 namespace Biin2013\LaravelApi\Tests\Fixtures;
 
-use Biin2013\LaravelApi\Auth\AbstractLoginMethod;
+use Biin2013\LaravelApi\Auth\LoginMethods\AbstractLoginMethod;
 use Biin2013\LaravelApi\Error\ApiException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Auth\User;
