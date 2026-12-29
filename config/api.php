@@ -367,6 +367,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Enum
+    |--------------------------------------------------------------------------
+    |
+    | Configuration for AbstractEnum (the constant enum base class).
+    |
+    */
+    'enum' => [
+        /*
+        | The language-file directory holding per-enum translations. Each enum
+        | subclass extends AbstractEnum and maps a translation file named after
+        | its class (StatusEnum -> status.php) inside lang/{locale}/{group}/.
+        | The full translation key is built as {group}.{prefix}.{constant_name_lowercased},
+        | e.g. `enums.status.pending`. Override via API_ENUM_TRANSLATION_GROUP.
+        */
+        'translation_group' => env('API_ENUM_TRANSLATION_GROUP', 'enums'),
+
+        /*
+        | The keys used by AbstractEnum::toSelectOptions() for each entry's value
+        | and label. Defaults to `value` / `label`; a per-call argument overrides
+        | these. Change them (or the env vars) to align with a front-end component
+        | that expects different field names, e.g. `id` / `name`.
+        */
+        'select_options' => [
+            'value_key' => env('API_ENUM_SELECT_VALUE_KEY', 'value'),
+            'label_key' => env('API_ENUM_SELECT_LABEL_KEY', 'label'),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Model cache
     |--------------------------------------------------------------------------
     |
