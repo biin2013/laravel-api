@@ -482,6 +482,73 @@ curl -H 'Authorization: Bearer <token>' \
 
 api 名称取路由名（优先）或 URI 模板（如 `goods/{id}`），由中间件自动记录到日志表的 `api` 字段。已有项目运行 `php artisan migrate` 会通过增量迁移补上该列。
 
+## 模型缓存（不常更新的表）
+
+对配置表、单位表、字典等「不常更新」的表，提供集合快照缓存：缓存类继承 `BaseCache`，Model 挂 `InvalidatesCache` Trait，增删改自动失效、读取由业务显式调用。
+
+缓存 KEY 结构为 `{namespace}_{类标识}_{键名}`，其中：
+
+- `namespace` 来自 `api.cache.namespace`（默认空），隔离本包与宿主应用的缓存；
+- `类标识` 由缓存子类的完整类名自动推导（去掉 `api.cache.root_model` 前缀、`\` 转 `_`、统一转小写），因此不同子类前缀天然唯一，无需注册表或运行时校验。
+
+### 快速开始
+
+```php
+use Biin2013\LaravelApi\Support\BaseCache;
+
+final class UnitCache extends BaseCache
+{
+    // 该类所有缓存 KEY 集中声明在这里，flush() 据此逐个清除
+    public const CACHE_KEYS = [
+        'all'    => 'all_units',    // 全部单位
+        'active' => 'active_units', // 启用单位
+    ];
+}
+```
+
+```php
+use Biin2013\LaravelApi\Support\InvalidatesCache;
+use Illuminate\Database\Eloquent\Model;
+
+class Unit extends Model
+{
+    use InvalidatesCache;
+
+    // 指定该模型对应的缓存类，增删改时自动清空其全部缓存
+    protected const CACHE_CLASS = UnitCache::class;
+}
+```
+
+### 使用
+
+读取由业务模块显式调用（KEY 前缀由基类自动拼接，只传键名）：
+
+```php
+$cache = app(UnitCache::class);
+
+$units = $cache->remember('all_units', fn () => Unit::query()->get());
+$active = $cache->get('active_units');
+$cache->put('active_units', $list);
+$cache->forget('all_units');   // 清除单个 KEY
+$cache->flush();               // 清除该类全部 KEY
+```
+
+写入无需手动失效：任何 `create` / `update` / `delete` / `save` 都会通过模型的 `saved` / `deleted` 事件自动调用 `UnitCache::flush()`，业务代码零缓存维护成本。
+
+### 配置项
+
+```php
+'cache' => [
+    'enabled'     => true,   // 总开关，false 时直连数据库
+    'store'       => null,   // 缓存 store，null 用默认
+    'namespace'   => '',     // 全局命名空间
+    'root_model'  => '',     // 类标识去根命名空间基准
+    'default_ttl' => null,   // 默认 TTL（秒），null = 永久（靠 flush 失效）
+],
+```
+
+`BaseCache` 提供 `get` / `put` / `remember` / `forget` / `flush` 五个方法；`flush()` 遍历 `CACHE_KEYS` 逐个 `forget` 并返回清除数量。缓存内容为「固定维度集合快照」，适合全表 / 固定查询结果；按主键逐条缓存的场景不适用（其 KEY 是动态的，无法靠遍历常量清除）。
+
 ## 模块化（独立 Composer 包）
 
 每个业务是一个独立 Composer 包，通过自身的自动发现 Provider 向 `ModuleManager` 注册。生成骨架：

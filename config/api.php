@@ -367,6 +367,35 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Model cache
+    |--------------------------------------------------------------------------
+    |
+    | Caching for rarely-updated tables (config, units, dictionaries, ...).
+    | Cache keys are built as `{namespace}_{class-token}_{key-name}`:
+    |
+    |   - `namespace` isolates this package's keys from the rest of the app
+    |     (empty by default, so it can be omitted).
+    |   - `class-token` is derived from the BaseCache subclass FQCN (lowercased,
+    |     with `root_model` stripped and `\` replaced by `_`), so subclasses
+    |     never collide.
+    |
+    | `enabled` is the master switch: when false every BaseCache operation
+    | becomes a no-op and models resolve straight from the database. `store`
+    | selects the cache store (null = the default store). `default_ttl` is the
+    | TTL in seconds (null = forever); the cache still invalidates instantly
+    | because models flush it on write via the InvalidatesCache trait.
+    |
+    */
+    'cache' => [
+        'enabled'     => true,
+        'store'       => null,
+        'namespace'   => '',
+        'root_model'  => '',
+        'default_ttl' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Modules
     |--------------------------------------------------------------------------
     |
