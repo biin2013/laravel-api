@@ -164,27 +164,27 @@ abstract class BaseCache
 
     /**
      * Forget a single cached key by name.
+     *
+     * Unlike get()/put()/remember(), clearing always runs regardless of the
+     * `enabled` switch, so stale keys can still be removed after caching has
+     * been turned off.
      */
     public function forget(string $name): bool
     {
-        if (!$this->enabled()) {
-            return false;
-        }
-
         return $this->store()->forget($this->key($name));
     }
 
     /**
      * Forget every key declared in CACHE_KEYS.
      *
+     * Unlike get()/put()/remember(), clearing always runs regardless of the
+     * `enabled` switch, so stale keys can still be removed after caching has
+     * been turned off.
+     *
      * @return int The number of keys that were removed.
      */
     public function flush(): int
     {
-        if (!$this->enabled()) {
-            return 0;
-        }
-
         $removed = 0;
 
         foreach (static::CACHE_KEYS as $name) {

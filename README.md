@@ -549,6 +549,19 @@ $cache->flush();               // 清除该类全部 KEY
 
 `BaseCache` 提供 `get` / `put` / `remember` / `forget` / `flush` 五个方法；`flush()` 遍历 `CACHE_KEYS` 逐个 `forget` 并返回清除数量。缓存内容为「固定维度集合快照」，适合全表 / 固定查询结果；按主键逐条缓存的场景不适用（其 KEY 是动态的，无法靠遍历常量清除）。
 
+### 命令行清除缓存
+
+`php artisan api:cache:clear` 用于清除指定缓存类的缓存：
+
+```bash
+php artisan api:cache:clear 'App\Caches\UnitCache'                  # 清除该类全部 KEY（flush）
+php artisan api:cache:clear 'App\Caches\UnitCache' --key=all_units  # 只清除单个 KEY（forget）
+```
+
+- `class` 为必填参数，必须是某个 `BaseCache` 子类的完整类名。
+- `--key` 传入的是 `CACHE_KEYS` 中声明的**键名**（其 value，如 `all_units`），而非拼接后的完整 KEY；不传则清除该类全部 KEY。
+- 清除操作不受 `api.cache.enabled` 开关限制：即使缓存已关闭，也能清掉历史残留的 KEY（`forget` / `flush` 始终生效，只有 `get` / `put` / `remember` 受该开关约束）。
+
 ## 模块化（独立 Composer 包）
 
 每个业务是一个独立 Composer 包，通过自身的自动发现 Provider 向 `ModuleManager` 注册。生成骨架：
