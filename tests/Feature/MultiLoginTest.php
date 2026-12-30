@@ -173,6 +173,11 @@ class FakeAuthModule implements ModuleInterface, LoginMethodProviderInterface
         return 'auth_extra';
     }
 
+    public function namespace(): string
+    {
+        return 'Acme\\AuthExtra';
+    }
+
     public function codeRange(): array
     {
         return ['start' => 10000, 'end' => 10999];
@@ -200,6 +205,11 @@ class FakeImperativeAuthModule implements ModuleInterface
     public function name(): string
     {
         return 'auth_imperative';
+    }
+
+    public function namespace(): string
+    {
+        return 'Acme\\AuthImperative';
     }
 
     public function codeRange(): array

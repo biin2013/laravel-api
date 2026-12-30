@@ -92,6 +92,31 @@ class ModuleManager
         return $this->modules[$name] ?? throw new InvalidArgumentException("Module \"{$name}\" is not registered.");
     }
 
+    /**
+     * Resolve the module owning the given FQCN by matching its root namespace
+     * (`ModuleInterface::namespace()`) against the class name. When several
+     * modules match, the one with the longest root namespace wins.
+     *
+     * Used by AbstractEnum to map an enum subclass to its module's translation
+     * namespace without per-enum configuration.
+     */
+    public function findByNamespace(string $fqcn): ?ModuleInterface
+    {
+        $match = null;
+
+        foreach ($this->modules as $module) {
+            $root = rtrim($module->namespace(), '\\');
+
+            if ($root === '' || $fqcn === $root || str_starts_with($fqcn, $root . '\\')) {
+                if ($match === null || strlen($root) > strlen(rtrim($match->namespace(), '\\'))) {
+                    $match = $module;
+                }
+            }
+        }
+
+        return $match;
+    }
+
     /** @return array<string, ModuleInterface> */
     public function all(): array
     {

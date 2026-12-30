@@ -2,6 +2,7 @@
 
 namespace Biin2013\LaravelApi\Support;
 
+use Biin2013\LaravelApi\Module\ModuleManager;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use ReflectionClass;
@@ -61,23 +62,25 @@ use ReflectionClassConstant;
  * ## Translation namespace
  *
  * By default translations resolve through the `api` namespace (this package's
- * own language files). A module or extension package may register its own
- * namespace for every enum under its FQCN prefix, so subclasses still need no
- * per-class configuration:
+ * own language files). A module's enums resolve through the module name
+ * (`ModuleInterface::name()`), discovered by matching the enum's FQCN against
+ * each registered module's root namespace (`ModuleInterface::namespace()`),
+ * so subclasses still need no per-class configuration:
  *
  * ```php
- * AbstractEnum::registerNamespace('order', 'Acme\\Order\\');
+ * // OrderModule::name() === 'order'; OrderModule::namespace() === 'Acme\Order'
+ * // Acme\Order\Enums\OrderStatusEnum  =>  namespace "order"
  * ```
  *
- * An enum class then resolves its namespace by exact FQCN prefix match (the
- * longest registered prefix wins), falling back to `api` when nothing matches.
- * The full translation key becomes `{namespace}::{group}/{prefix}.{lower_name}`.
+ * The lookup delegates to the ModuleManager singleton; when no container or no
+ * module matches, it falls back to `api`. The full translation key becomes
+ * `{namespace}::{group}/{prefix}.{lower_name}`.
  */
 abstract class AbstractEnum
 {
     /**
-     * The default translation namespace used when no registered FQCN prefix
-     * matches the enum subclass.
+     * The default translation namespace used when no module matches the enum
+     * subclass or no container is available.
      */
     protected const DEFAULT_NAMESPACE = 'api';
 
@@ -89,14 +92,6 @@ abstract class AbstractEnum
      * hold string values override this constant.
      */
     protected const VALUE_TYPE = 'integer';
-
-    /**
-     * Registered translation-namespace mappings, ordered by FQCN prefix length
-     * descending so the longest (most specific) prefix matches first.
-     *
-     * @var array<int, array{namespace: string, prefix: string}>
-     */
-    private static array $namespaceMap = [];
 
     /**
      * Per-class caches. Keyed by `{class}::{locale}` for locale-aware results
@@ -280,55 +275,14 @@ abstract class AbstractEnum
     }
 
     /**
-     * Register a translation namespace for every enum under an FQCN prefix.
+     * The translation namespace for this subclass, resolved via the
+     * ModuleManager by matching the enum's FQCN against each registered
+     * module's root namespace (`ModuleInterface::namespace()`). The module's
+     * `name()` is returned as the namespace; when no module matches (or no
+     * container is available) it falls back to {@see DEFAULT_NAMESPACE}.
      *
-     * Modules and extension packages call this once in their ServiceProvider
-     * (typically boot()), alongside `loadTranslationsFrom($path, $namespace)`.
-     * Enum subclasses then need no per-class namespace declaration.
-     *
-     * Matching is an exact prefix on a namespace boundary: an enum class
-     * matches when its FQCN equals the prefix or starts with `$prefix . '\\'`.
-     * When several prefixes match, the longest one wins.
-     */
-    public static function registerNamespace(string $namespace, string $fqcnPrefix): void
-    {
-        $prefix = rtrim($fqcnPrefix, '\\');
-
-        if ($namespace === '' || $prefix === '') {
-            throw new InvalidArgumentException(
-                'Translation namespace and FQCN prefix must not be empty.'
-            );
-        }
-
-        self::$namespaceMap[] = [
-            'namespace' => $namespace,
-            'prefix' => $prefix,
-        ];
-
-        usort(
-            self::$namespaceMap,
-            static fn (array $a, array $b): int => strlen($b['prefix']) <=> strlen($a['prefix'])
-        );
-    }
-
-    /**
-     * Remove every registered translation-namespace mapping.
-     *
-     * Intended for tests and for rare cases where a module unregisters itself;
-     * normal applications register once at boot and never clear.
-     */
-    public static function forgetNamespaceRegistrations(): void
-    {
-        self::$namespaceMap = [];
-    }
-
-    /**
-     * The translation namespace for this subclass, resolved by exact FQCN
-     * prefix match against registered mappings, falling back to the default.
-     *
-     * Not cached: the mapping may be extended at runtime (e.g. another module
-     * registering after this enum first resolved), and the lookup is a trivial
-     * scan of a small array.
+     * Not cached: modules may register after this enum first resolved, and the
+     * lookup is a trivial scan of a small array.
      */
     public static function namespace(): string
     {
@@ -450,19 +404,27 @@ abstract class AbstractEnum
     }
 
     /**
-     * Resolve the translation namespace by exact FQCN prefix match.
+     * Resolve the translation namespace by matching the enum's FQCN against
+     * each registered module's root namespace via the ModuleManager.
      */
     private static function resolveNamespace(): string
     {
-        foreach (self::$namespaceMap as $mapping) {
-            $prefix = $mapping['prefix'];
+        $module = self::moduleManager()?->findByNamespace(static::class);
 
-            if (static::class === $prefix || str_starts_with(static::class, $prefix . '\\')) {
-                return $mapping['namespace'];
-            }
+        return $module?->name() ?? static::DEFAULT_NAMESPACE;
+    }
+
+    /**
+     * Resolve the ModuleManager singleton from the container, or null when no
+     * container is available (e.g. outside a booted Laravel application).
+     */
+    private static function moduleManager(): ?ModuleManager
+    {
+        try {
+            return app(ModuleManager::class);
+        } catch (\Throwable) {
+            return null;
         }
-
-        return static::DEFAULT_NAMESPACE;
     }
 
     /**

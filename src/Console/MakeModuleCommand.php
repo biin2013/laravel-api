@@ -135,7 +135,12 @@ class {$name}Module implements ModuleInterface
 {
     public function name(): string
     {
-        return '{$name}';
+        return '{$slug}';
+    }
+
+    public function namespace(): string
+    {
+        return '{$namespace}';
     }
 
     public function codeRange(): array

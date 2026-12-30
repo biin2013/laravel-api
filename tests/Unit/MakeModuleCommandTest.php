@@ -42,6 +42,8 @@ class MakeModuleCommandTest extends TestCase
 
         $this->assertStringContainsString("return ['start' => 10000, 'end' => 10999];", $module);
         $this->assertStringContainsString('use Biin2013\Order\Error\OrderErrorCode;', $module);
+        $this->assertStringContainsString("return 'order';", $module);
+        $this->assertStringContainsString("return 'Biin2013\\Order';", $module);
         $this->assertStringContainsString("registerCodeConstants(\$this->name(), OrderErrorCode::class, 'order::errors.');", $module);
 
         $constants = file_get_contents($this->tmp . '/laravel-api-module-order/src/Error/OrderErrorCode.php');

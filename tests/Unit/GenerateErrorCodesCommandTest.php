@@ -36,6 +36,11 @@ class GenerateErrorCodesCommandTest extends TestCase
                     return 'order';
                 }
 
+                public function namespace(): string
+                {
+                    return 'App\Order';
+                }
+
                 public function codeRange(): array
                 {
                     return ['start' => 10000, 'end' => 10999];

@@ -56,6 +56,11 @@ class FakeModule implements ModuleInterface
         return $this->name;
     }
 
+    public function namespace(): string
+    {
+        return 'Acme\\' . ucfirst($this->name);
+    }
+
     public function codeRange(): array
     {
         return ['start' => $this->start, 'end' => $this->end];
