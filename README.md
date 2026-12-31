@@ -122,6 +122,74 @@ use Biin2013\LaravelApi\Contracts\ApiControllerContract;
 app()->bind(ApiControllerContract::class, MyApiController::class);
 ```
 
+## 业务服务基类
+
+业务服务继承 `ApiService`，只关注业务逻辑；失败抛出与事务能力由基类统一提供：
+
+```php
+use Biin2013\LaravelApi\Services\ApiService;
+
+final class PlaceOrderService extends ApiService
+{
+    public function __invoke(PlaceOrderInput $input): array
+    {
+        if ($input->quantity <= 0) {
+            $this->fail(10001);            // message 从错误码注册表解析
+        }
+
+        return $this->transaction(function () use ($input) {
+            // ...
+            return ['id' => 1];
+        });
+    }
+}
+```
+
+`ApiService` 提供 `fail()`、`notFound()`、`transaction()` 三个 protected 辅助方法，并内置 `Macroable`：模块可在启动时注册宏，为所有服务基类新增方法，无需逐个服务引用 Trait：
+
+```php
+use Biin2013\LaravelApi\Services\ApiService;
+
+ApiService::macro('findOrFail', function (string $model, mixed $id): mixed {
+    return $model::query()->find($id) ?? $this->notFound(); // 闭包绑定到服务实例，可用 protected 辅助方法
+});
+```
+
+可用 `php artisan api:service:make Order\PlaceOrder` 生成服务、输入 DTO 与单元测试骨架。
+
+## 模型基类
+
+业务模型继承 `ApiModel`（Eloquent 模型基类），默认开放批量赋值（`$guarded = []`），需要收紧时在子类覆盖 `$guarded` 或声明 `$fillable`：
+
+```php
+use Biin2013\LaravelApi\Models\ApiModel;
+
+final class Order extends ApiModel
+{
+    protected function casts(): array
+    {
+        return ['paid_at' => 'datetime'];
+    }
+}
+```
+
+`ApiModel` 同样内置 `Macroable`，支持实例宏与静态宏，并保留 Eloquent 原有的动态调用（查询转发、关联、作用域）：
+
+```php
+ApiModel::macro('isPaid', function (): bool {
+    return $this->getAttribute('paid_at') !== null;
+});
+
+ApiModel::macro('paid', function () {
+    return static::query()->whereNotNull('paid_at');
+});
+
+$order->isPaid();       // 实例宏
+Order::paid()->get();   // 静态宏；非宏调用仍走 Eloquent
+```
+
+> 宏是进程级全局注册：宏名需避免冲突；宏不会出现在 IDE/静态分析的类方法中（可在业务类用 `@method` 声明）；测试中可调用 `ApiService::flushMacros()` / `ApiModel::flushMacros()` 清理。
+
 ## 错误码
 
 - `0` 成功；api 码复用标准 HTTP 状态码（`400–599`，见 `HttpStatus`）；`1000+` 业务模块按段使用。

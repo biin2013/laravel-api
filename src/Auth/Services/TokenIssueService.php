@@ -4,7 +4,7 @@ namespace Biin2013\LaravelApi\Auth\Services;
 
 use Biin2013\LaravelApi\Contracts\TokenServiceInterface;
 use Biin2013\LaravelApi\Error\ApiException;
-use Biin2013\LaravelApi\Services\Service;
+use Biin2013\LaravelApi\Services\ApiService;
 use Biin2013\LaravelApi\Support\HttpStatus;
 use Illuminate\Http\Request;
 
@@ -20,7 +20,7 @@ use Illuminate\Http\Request;
  * login method needs it to read its credentials — it is data, not a framework
  * dependency of this service.
  */
-class TokenIssueService extends Service
+class TokenIssueService extends ApiService
 {
     public function __construct(
         protected LoginMethodManager $methods,

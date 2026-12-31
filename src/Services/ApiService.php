@@ -5,6 +5,7 @@ namespace Biin2013\LaravelApi\Services;
 use Biin2013\LaravelApi\Error\ApiException;
 use Biin2013\LaravelApi\Support\HttpStatus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Traits\Macroable;
 
 /**
  * Base class for business services.
@@ -16,9 +17,18 @@ use Illuminate\Support\Facades\DB;
  * domain data (arrays / DTOs / value objects / models) and signal failures by
  * throwing ApiException, which the global handler turns into the standard
  * envelope.
+ *
+ * Modules may extend the base class at runtime via Macroable, without adding
+ * a trait to every subclass:
+ *
+ *     ApiService::macro('findOrFail', function (string $model, mixed $id): mixed {
+ *         return $model::query()->find($id) ?? $this->notFound();
+ *     });
  */
-abstract class Service
+abstract class ApiService
 {
+    use Macroable;
+
     /**
      * Fail with a business exception carrying a registered error code.
      *

@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /**
  * Scaffolds a business service with a companion input DTO and a unit test.
  *
- * A service holds the business logic (extending Services\Service); the DTO
+ * A service holds the business logic (extending Services\ApiService); the DTO
  * carries request input via a fromRequest() factory that ApiController
  * auto-resolves; the test provides a starting skeleton. Controllers are left
  * as thin forwarders per docs/分层规范.md.
@@ -95,9 +95,9 @@ class MakeServiceCommand extends Command
 namespace {$this->namespaceOf($fqcn)};
 
 use {$dtoFqcn};
-use Biin2013\\LaravelApi\\Services\\Service;
+use Biin2013\\LaravelApi\\Services\\ApiService;
 
-class {$serviceClass} extends Service
+class {$serviceClass} extends ApiService
 {
     public function __invoke({$shortDto} \$input): mixed
     {

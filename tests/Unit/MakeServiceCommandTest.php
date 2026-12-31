@@ -32,9 +32,9 @@ class MakeServiceCommandTest extends TestCase
             ->expectsOutputToContain('Service [PlaceOrder] created.');
 
         $service = file_get_contents($this->tmp . '/app/app/Services/PlaceOrder.php');
-        $this->assertStringContainsString('class PlaceOrder extends Service', $service);
+        $this->assertStringContainsString('class PlaceOrder extends ApiService', $service);
         $this->assertStringContainsString('use App\Dtos\PlaceOrderInput;', $service);
-        $this->assertStringContainsString('use Biin2013\LaravelApi\Services\Service;', $service);
+        $this->assertStringContainsString('use Biin2013\LaravelApi\Services\ApiService;', $service);
         $this->assertStringContainsString('PlaceOrderInput $input', $service);
 
         $dto = file_get_contents($this->tmp . '/app/app/Dtos/PlaceOrderInput.php');
