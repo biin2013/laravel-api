@@ -30,7 +30,7 @@ class Handler
     }
 
     /**
-     * @return array{0: int, 1: string|array|null, 2: array, 3: ?int}
+     * @return array{0: int, 1: string|array<string, mixed>|null, 2: array<string, mixed>, 3: ?int}
      */
     protected function resolve(Throwable $e): array
     {
@@ -64,6 +64,9 @@ class Handler
         return [$code, $message, $data, $this->statusFor($e)];
     }
 
+    /**
+     * @param array<string, int|string> $map
+     */
     protected function codeFor(Throwable $e, array $map): int
     {
         foreach ($map as $class => $code) {
@@ -77,6 +80,9 @@ class Handler
     /**
      * Whether the exception matched an explicit entry in exception_map
      * (the Throwable fallback does not count).
+     */
+    /**
+     * @param array<string, int|string> $map
      */
     protected function isMappedException(Throwable $e, array $map): bool
     {

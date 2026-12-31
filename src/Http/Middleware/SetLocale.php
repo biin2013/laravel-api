@@ -147,6 +147,8 @@ class SetLocale
 
     /**
      * Match a candidate hint against the supported set, normalising variants.
+     *
+     * @param array<string, string> $supported
      */
     protected function match(string $candidate, array $supported): ?string
     {

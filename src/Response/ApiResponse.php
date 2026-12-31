@@ -7,6 +7,10 @@ namespace Biin2013\LaravelApi\Response;
  */
 final class ApiResponse
 {
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, string> $headers
+     */
     public function __construct(
         public readonly int $code,
         public readonly string $message,
@@ -22,7 +26,7 @@ final class ApiResponse
     }
 
     /**
-     * @return array{code: int, message: string, data: array}
+     * @return array<string, mixed>
      */
     public function toArray(): array
     {

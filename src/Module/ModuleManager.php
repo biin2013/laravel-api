@@ -125,6 +125,8 @@ class ModuleManager
 
     /**
      * Register an error code on behalf of a module, scoped to its segment.
+     *
+     * @param string|array<string, mixed> $message
      */
     public function registerCode(string $module, int $code, string|array $message): void
     {
@@ -207,6 +209,9 @@ class ModuleManager
         }
     }
 
+    /**
+     * @param array<string, mixed> $range
+     */
     protected function validateRange(array $range): void
     {
         if (!isset($range['start'], $range['end'])) {

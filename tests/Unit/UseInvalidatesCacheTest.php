@@ -3,14 +3,14 @@
 namespace Biin2013\LaravelApi\Tests\Unit;
 
 use Biin2013\LaravelApi\Support\BaseCache;
-use Biin2013\LaravelApi\Support\InvalidatesCache;
+use Biin2013\LaravelApi\Concerns\UseInvalidatesCache;
 use Biin2013\LaravelApi\Tests\TestCase;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
-class InvalidatesCacheTest extends TestCase
+class UseInvalidatesCacheTest extends TestCase
 {
     protected function defineEnvironment($app): void
     {
@@ -89,7 +89,7 @@ class InvalidatesCacheTest extends TestCase
 
 class CachedUnit extends Model
 {
-    use InvalidatesCache;
+    use UseInvalidatesCache;
 
     protected $table = 'cached_units';
 

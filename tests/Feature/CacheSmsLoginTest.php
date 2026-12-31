@@ -87,7 +87,7 @@ class CacheSmsLoginTest extends TestCase
             ->assertJson(['code' => 422]);
     }
 
-    protected function makeProvider($user)
+    protected function makeProvider(User $user): \Illuminate\Contracts\Auth\UserProvider
     {
         $provider = $this->createStub(\Illuminate\Contracts\Auth\UserProvider::class);
         $provider->method('retrieveByCredentials')->willReturn($user);

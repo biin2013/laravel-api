@@ -188,7 +188,7 @@ class SmsLoginTest extends TestCase
         $this->assertSame('reset', $custom->purpose);
     }
 
-    protected function makeProvider(Authenticatable $user)
+    protected function makeProvider(Authenticatable $user): \Illuminate\Contracts\Auth\UserProvider
     {
         $provider = $this->createStub(\Illuminate\Contracts\Auth\UserProvider::class);
         $provider->method('retrieveByCredentials')->willReturn($user);

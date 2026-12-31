@@ -413,7 +413,7 @@ return [
     | becomes a no-op and models resolve straight from the database. `store`
     | selects the cache store (null = the default store). `default_ttl` is the
     | TTL in seconds (null = forever); the cache still invalidates instantly
-    | because models flush it on write via the InvalidatesCache trait.
+    | because models flush it on write via the UseInvalidatesCache trait.
     |
     */
     'cache' => [

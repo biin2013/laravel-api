@@ -55,6 +55,14 @@ class ApiModelTest extends TestCase
         $this->assertInstanceOf(Builder::class, $model->where('status', 1));
         $this->assertSame('test_models', TestModel::where('status', 1)->getModel()->getTable());
     }
+
+    public function test_date_attributes_serialize_as_datetime_string(): void
+    {
+        $model = new TestModel();
+        $model->setRawAttributes(['published_at' => '2026-01-02 03:04:05']);
+
+        $this->assertSame('2026-01-02 03:04:05', $model->toArray()['published_at']);
+    }
 }
 
 /**
@@ -67,7 +75,7 @@ class TestModel extends ApiModel
 
     protected function casts(): array
     {
-        return ['status' => 'integer'];
+        return ['status' => 'integer', 'published_at' => 'datetime'];
     }
 }
 

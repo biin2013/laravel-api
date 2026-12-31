@@ -10,8 +10,13 @@ use Throwable;
  */
 class ApiException extends RuntimeException
 {
+    /** @var string|array<string, mixed>|null */
     protected string|array|null $messageDefinition;
 
+    /**
+     * @param array<string, mixed> $data
+     * @param string|array<string, mixed>|null $message
+     */
     public function __construct(
         protected int $errorCode,
         protected array $data = [],
@@ -23,6 +28,10 @@ class ApiException extends RuntimeException
         parent::__construct($this->stringify($message), $errorCode, $previous);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     * @param string|array<string, mixed>|null $message
+     */
     public static function of(
         int $code,
         array $data = [],
@@ -37,6 +46,8 @@ class ApiException extends RuntimeException
      * The untranslated message: a translation key, a locale => message map,
      * or a plain string. Null means "resolve the message from the code"
      * (registry definition, falling back to `api::errors.{code}`).
+     *
+     * @return string|array<string, mixed>|null
      */
     public function messageDefinition(): string|array|null
     {
@@ -48,6 +59,9 @@ class ApiException extends RuntimeException
         return $this->errorCode;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function payload(): array
     {
         return $this->data;
@@ -58,6 +72,9 @@ class ApiException extends RuntimeException
         return $this->httpStatus;
     }
 
+    /**
+     * @param string|array<string, mixed>|null $message
+     */
     protected static function stringify(string|array|null $message): string
     {
         if ($message === null) {

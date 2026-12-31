@@ -106,6 +106,9 @@ class ActionControllerTest extends TestCase
 
 class ArrayController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(Request $request): array
     {
         return ['id' => 1, 'name' => 'Keyboard'];
@@ -114,6 +117,9 @@ class ArrayController extends ApiController
 
 class ParamController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(Request $request, string $id): array
     {
         return ['id' => $id];
@@ -130,6 +136,9 @@ class FailController extends ApiController
 
 class ThrowController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(Request $request): array
     {
         throw ApiException::of(10002, ['x' => 1], 'boom');
@@ -146,6 +155,9 @@ class Greeter
 
 class InjectController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(Request $request, Greeter $greeter): array
     {
         return ['greeting' => $greeter->greet((string) $request->query('name', 'guest'))];
@@ -166,6 +178,9 @@ class QueryDto
 
 class DtoController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(Request $request, QueryDto $dto): array
     {
         return ['q' => $dto->q];
@@ -179,6 +194,9 @@ class StoreRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function rules(): array
     {
         return ['name' => 'required'];
@@ -187,6 +205,9 @@ class StoreRequest extends FormRequest
 
 class FormController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(Request $request, StoreRequest $validated): array
     {
         return $validated->validated();

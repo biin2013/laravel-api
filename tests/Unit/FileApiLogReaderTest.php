@@ -61,7 +61,7 @@ class FileApiLogReaderTest extends TestCase
 
             $this->assertSame(2, $result->total());
             $items = $result->items();
-            $this->assertIsObject($items[0]);
+            $this->assertInstanceOf(\stdClass::class, $items[0]);
             $this->assertSame('goods.list', $items[0]->api);
             $this->assertSame('goods.show', $items[1]->api);
             $this->assertSame(13, $items[0]->duration_ms);

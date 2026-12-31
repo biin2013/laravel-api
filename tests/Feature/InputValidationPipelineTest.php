@@ -172,6 +172,9 @@ class GreetingValidator extends ApiValidator
 
 class GreetingController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(GreetingInput $input): array
     {
         return ['name' => $input->name, 'age' => $input->age];
@@ -213,6 +216,9 @@ class ItemValidator extends ApiValidator
 
 class ItemController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(ItemInput $input): array
     {
         return ['id' => $input->id, 'name' => $input->name];
@@ -251,6 +257,9 @@ class ConditionalValidator extends ApiValidator
 
 class ConditionalController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(string $mode, ConditionalInput $input): array
     {
         return ['mode' => $mode, 'data' => get_object_vars($input)];
@@ -287,6 +296,9 @@ final class BrokenInput implements InputContract
 
 class BrokenController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(BrokenInput $input): array
     {
         return ['name' => $input->name];
@@ -309,6 +321,9 @@ final class NonValidatorInput implements InputContract
 
 class NonValidatorController extends ApiController
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function handle(NonValidatorInput $input): array
     {
         return [];

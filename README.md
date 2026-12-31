@@ -609,7 +609,7 @@ api 名称取路由名（优先）或 URI 模板（如 `goods/{id}`），由中�
 
 ## 模型缓存（不常更新的表）
 
-对配置表、单位表、字典等「不常更新」的表，提供集合快照缓存：缓存类继承 `BaseCache`，Model 挂 `InvalidatesCache` Trait，增删改自动失效、读取由业务显式调用。
+对配置表、单位表、字典等「不常更新」的表，提供集合快照缓存：缓存类继承 `BaseCache`，Model 挂 `UseInvalidatesCache` Trait，增删改自动失效、读取由业务显式调用。
 
 缓存 KEY 结构为 `{namespace}_{类标识}_{键名}`，其中：
 
@@ -632,12 +632,12 @@ final class UnitCache extends BaseCache
 ```
 
 ```php
-use Biin2013\LaravelApi\Support\InvalidatesCache;
+use Biin2013\LaravelApi\Concerns\UseInvalidatesCache;
 use Illuminate\Database\Eloquent\Model;
 
 class Unit extends Model
 {
-    use InvalidatesCache;
+    use UseInvalidatesCache;
 
     // 指定该模型对应的缓存类，增删改时自动清空其全部缓存
     protected const CACHE_CLASS = UnitCache::class;

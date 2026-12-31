@@ -6,7 +6,7 @@ use Biin2013\LaravelApi\Contracts\ApiLogReaderInterface;
 use Biin2013\LaravelApi\Http\Controllers\ApiController;
 use Biin2013\LaravelApi\Log\Queries\ApiLogQuery;
 use Biin2013\LaravelApi\Response\ApiResponse;
-use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
  * Single-action endpoint for browsing API logs (supports api/date filters).
@@ -17,7 +17,7 @@ final class ApiLogsController extends ApiController
     {
         $paginator = $reader->query($query);
 
-        /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator&Arrayable $paginator */
+        /** @var LengthAwarePaginator<int, \stdClass>&\Illuminate\Contracts\Support\Arrayable<int, mixed> $paginator */
         return $this->success($paginator->toArray());
     }
 }

@@ -22,6 +22,8 @@ class ResponseFactory
 
     /**
      * Build an envelope without rendering it.
+     *
+     * @param string|array<string, mixed>|null $message
      */
     public function envelope(
         int $code,
@@ -63,11 +65,17 @@ class ResponseFactory
         return new ApiResponse($code, $message, $data, $httpStatus);
     }
 
+    /**
+     * @param string|array<string, mixed>|null $message
+     */
     public function success(mixed $data = null, string|array|null $message = null, ?int $httpStatus = null): ApiResponse
     {
         return $this->envelope((int) config('api.envelope.success_code', 0), $message, $data, $httpStatus);
     }
 
+    /**
+     * @param string|array<string, mixed>|null $message
+     */
     public function fail(int $code, string|array|null $message = null, mixed $data = null, ?int $httpStatus = null): ApiResponse
     {
         return $this->envelope($code, $message, $data, $httpStatus);
@@ -83,6 +91,8 @@ class ResponseFactory
 
     /**
      * Success shortcut that renders directly.
+     *
+     * @param string|array<string, mixed>|null $message
      */
     public function ok(mixed $data = null, string|array|null $message = null): Response
     {
@@ -91,6 +101,8 @@ class ResponseFactory
 
     /**
      * Failure shortcut that renders directly.
+     *
+     * @param string|array<string, mixed>|null $message
      */
     public function error(int $code, string|array|null $message = null, mixed $data = null): Response
     {
@@ -128,6 +140,9 @@ class ResponseFactory
         return $this->translator ??= app(MessageTranslator::class);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function normalizeData(mixed $data): array
     {
         if ($data === null) {

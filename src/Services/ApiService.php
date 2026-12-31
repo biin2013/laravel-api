@@ -34,6 +34,8 @@ abstract class ApiService
      *
      * The message is resolved from the error-code registry when omitted.
      *
+     * @param array<string, mixed> $data
+     * @param string|array<string, mixed>|null $message
      * @return never
      */
     protected function fail(int $code, array $data = [], string|array|null $message = null): never
@@ -44,6 +46,7 @@ abstract class ApiService
     /**
      * Fail with a 404 business exception.
      *
+     * @param string|array<string, mixed>|null $message
      * @return never
      */
     protected function notFound(string|array|null $message = null): never
@@ -53,9 +56,11 @@ abstract class ApiService
 
     /**
      * Run the given callback inside a database transaction.
+     *
+     * @param callable(\Illuminate\Database\Connection): mixed $callback
      */
     protected function transaction(callable $callback, int $attempts = 1): mixed
     {
-        return DB::transaction($callback, $attempts);
+        return DB::transaction(\Closure::fromCallable($callback), $attempts);
     }
 }

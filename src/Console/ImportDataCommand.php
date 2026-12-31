@@ -378,6 +378,7 @@ class ImportDataCommand extends Command
     }
 
     /**
+     * @param array<mixed> $rows
      * @param array<string, mixed> $config
      * @return list<array{data: array<string, mixed>, meta: array<string, mixed>}>
      */
@@ -387,7 +388,9 @@ class ImportDataCommand extends Command
     }
 
     /**
+     * @param array<mixed> $rows
      * @param array<string, mixed> $config
+     * @param array<mixed>|null $parentKey
      * @return list<array{data: array<string, mixed>, meta: array<string, mixed>}>
      */
     private function walkTree(
@@ -569,7 +572,7 @@ class ImportDataCommand extends Command
         }
 
         return preg_replace_callback(
-            '/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/',
+            '/\{([a-zA-Z_][a-zA-Z0-9_]*)}/',
             function (array $matches) use ($context, $meta, $config, &$resolved, $stack): string {
                 $field = $matches[1];
                 $computedValue = array_key_exists($field, $config['computed'])
@@ -642,6 +645,7 @@ class ImportDataCommand extends Command
      * @param array<string, mixed> $meta
      * @param array<string, mixed> $config
      * @param array<string, mixed> $idByParentKey
+     * @return array<string, mixed>
      */
     private function applyHierarchy(
         array $row,

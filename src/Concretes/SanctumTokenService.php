@@ -15,6 +15,10 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 class SanctumTokenService implements TokenServiceInterface
 {
+    /**
+     * @param array<int, string> $abilities
+     * @return array{access_token: string, token_type: string, expires_in: int|null}
+     */
     public function issue(
         Authenticatable $user,
         ?string $name = null,
@@ -56,6 +60,9 @@ class SanctumTokenService implements TokenServiceInterface
         return false;
     }
 
+    /**
+     * @return array{access_token: string, token_type: string, expires_in: int|null}
+     */
     public function refresh(Authenticatable $user): array
     {
         $this->revoke($user);
@@ -68,6 +75,9 @@ class SanctumTokenService implements TokenServiceInterface
         return $ttl === null ? null : max(1, (int) $ttl);
     }
 
+    /**
+     * @return array{access_token: string, token_type: string, expires_in: int|null}
+     */
     protected function payload(string $plainTextToken, ?int $ttl): array
     {
         return [

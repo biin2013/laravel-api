@@ -274,7 +274,7 @@ class ApiServiceProvider extends ServiceProvider
         });
     }
 
-    protected function wantsApi($request): bool
+    protected function wantsApi(\Illuminate\Http\Request $request): bool
     {
         if ($request->expectsJson()) {
             return true;

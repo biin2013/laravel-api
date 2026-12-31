@@ -27,6 +27,9 @@ class XmlResponse implements ResponseInterface
         return 'application/xml';
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     protected function buildXml(array $data, string $root = 'response'): string
     {
         $xml = '<' . $root . '>';

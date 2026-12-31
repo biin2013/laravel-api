@@ -20,6 +20,9 @@ class MessageTranslator
     ) {
     }
 
+    /**
+     * @param string|array<string, mixed>|null $message
+     */
     public function translate(string|array|null $message, ?string $locale = null): string
     {
         if ($message === null) {

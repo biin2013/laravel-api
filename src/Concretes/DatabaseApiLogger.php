@@ -13,6 +13,9 @@ class DatabaseApiLogger implements ApiLogWriterInterface
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $record
+     */
     public function write(array $record): void
     {
         $connection = DB::connection($this->connection);

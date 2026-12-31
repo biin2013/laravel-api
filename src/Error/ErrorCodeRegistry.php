@@ -30,6 +30,8 @@ class ErrorCodeRegistry
 
     /**
      * Register a code. Throws if the code already exists.
+     *
+     * @param string|array<string, mixed> $message
      */
     public function register(int $code, string|array $message, string $owner = 'api'): void
     {
@@ -76,6 +78,8 @@ class ErrorCodeRegistry
 
     /**
      * Override the message of an existing code. Does not change owner/code.
+     *
+     * @param string|array<string, mixed> $message
      */
     public function override(int $code, string|array $message): void
     {
@@ -144,6 +148,8 @@ class ErrorCodeRegistry
      * Registered codes use their configured definition. Unregistered codes
      * fall back to the `api::errors.{code}` translation key when such a line
      * exists in the language files, so code-only errors need no registry entry.
+     *
+     * @return string|array<string, mixed>|null
      */
     public function definition(int $code): string|array|null
     {
@@ -213,6 +219,9 @@ class ErrorCodeRegistry
         $this->segments[$module] = ['start' => $start, 'end' => $end];
     }
 
+    /**
+     * @return array{start: int, end: int}|null
+     */
     public function segment(string $module): ?array
     {
         return $this->segments[$module] ?? null;

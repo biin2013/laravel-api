@@ -15,6 +15,9 @@ class DatabaseApiLogReader implements ApiLogReaderInterface
     ) {
     }
 
+    /**
+     * @return LengthAwarePaginator<int, \stdClass>
+     */
     public function query(ApiLogQuery $query): LengthAwarePaginator
     {
         $builder = $this->builder()
@@ -32,6 +35,9 @@ class DatabaseApiLogReader implements ApiLogReaderInterface
         );
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function findByTrace(string $traceId): ?array
     {
         $record = $this->builder()->where('trace_id', $traceId)->first();
@@ -39,12 +45,12 @@ class DatabaseApiLogReader implements ApiLogReaderInterface
         return $record === null ? null : (array) $record;
     }
 
-    protected function builder()
+    protected function builder(): \Illuminate\Database\Query\Builder
     {
         return DB::connection($this->connection)->table($this->table);
     }
 
-    protected function applyFilters($builder, ApiLogQuery $query): void
+    protected function applyFilters(\Illuminate\Database\Query\Builder $builder, ApiLogQuery $query): void
     {
         if ($query->api !== null && $query->api !== '') {
             $builder->where('api', 'like', '%' . $query->api . '%');

@@ -333,7 +333,7 @@ abstract class AbstractEnum
                     continue;
                 }
 
-                if (!self::declaredBySubclass($constant, $reflection)) {
+                if (!self::declaredBySubclass($constant)) {
                     continue;
                 }
 
@@ -430,11 +430,9 @@ abstract class AbstractEnum
     /**
      * Whether a constant is declared by the concrete subclass (not inherited).
      */
-    private static function declaredBySubclass(
-        ReflectionClassConstant $constant,
-        ReflectionClass $reflection,
-    ): bool {
-        return $constant->getDeclaringClass()->getName() === $reflection->getName();
+    private static function declaredBySubclass(ReflectionClassConstant $constant): bool
+    {
+        return $constant->getDeclaringClass()->getName() === static::class;
     }
 
     /**

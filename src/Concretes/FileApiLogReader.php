@@ -25,6 +25,9 @@ class FileApiLogReader implements ApiLogReaderInterface
     ) {
     }
 
+    /**
+     * @return LengthAwarePaginator<int, \stdClass>
+     */
     public function query(ApiLogQuery $query): LengthAwarePaginator
     {
         $records = array_values(array_filter(
@@ -40,7 +43,7 @@ class FileApiLogReader implements ApiLogReaderInterface
         );
 
         return new Paginator(
-            array_map(fn (array $record): object => (object) $record, $items),
+            array_map(fn (array $record): \stdClass => (object) $record, $items),
             $total,
             $query->perPage,
             $query->page,
@@ -51,6 +54,9 @@ class FileApiLogReader implements ApiLogReaderInterface
         );
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function findByTrace(string $traceId): ?array
     {
         foreach ($this->records() as $record) {

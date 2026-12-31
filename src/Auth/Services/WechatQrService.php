@@ -142,6 +142,9 @@ class WechatQrService
         return (string) $ticket->openId;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function statusPayload(WechatQrTicket $ticket): array
     {
         $payload = [

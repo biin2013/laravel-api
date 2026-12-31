@@ -23,6 +23,9 @@ class FileApiLogger implements ApiLogWriterInterface
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $record
+     */
     public function write(array $record): void
     {
         Log::channel($this->channel)->log(
@@ -34,6 +37,8 @@ class FileApiLogger implements ApiLogWriterInterface
 
     /**
      * A compact one-line message that stays greppable in flat log files.
+     *
+     * @param array<string, mixed> $record
      */
     protected function summary(array $record): string
     {
@@ -51,6 +56,9 @@ class FileApiLogger implements ApiLogWriterInterface
     /**
      * Normalize non-scalar values (e.g. Carbon timestamps) so the context
      * stays readable and JSON-safe in every log channel.
+     *
+     * @param array<string, mixed> $record
+     * @return array<string, mixed>
      */
     protected function context(array $record): array
     {

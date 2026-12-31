@@ -1,7 +1,8 @@
 <?php
 
-namespace Biin2013\LaravelApi\Support;
+namespace Biin2013\LaravelApi\Concerns;
 
+use Biin2013\LaravelApi\Support\BaseCache;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Cache;
  * ```php
  * class Unit extends Model
  * {
- *     use InvalidatesCache;
+ *     use UseInvalidatesCache;
  *
  *     protected const CACHE_CLASS = UnitCache::class;
  * }
@@ -27,12 +28,12 @@ use Illuminate\Support\Facades\Cache;
  * models), this trait is inert — it only hooks model events if they are
  * available.
  */
-trait InvalidatesCache
+trait UseInvalidatesCache
 {
     /**
      * Boot the trait: hook the model events that should invalidate the cache.
      */
-    protected static function bootInvalidatesCache(): void
+    protected static function bootUseInvalidatesCache(): void
     {
         static::saved(fn ($model) => $model->flushCache());
         static::deleted(fn ($model) => $model->flushCache());

@@ -2,6 +2,8 @@
 
 namespace Biin2013\LaravelApi\Support;
 
+use Biin2013\LaravelApi\Concerns\UseInvalidatesCache;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -34,7 +36,7 @@ use Illuminate\Support\Str;
  *
  * Subclasses call get()/put()/remember()/forget() with the *key name* only —
  * the prefix is always applied by this class. flush() forgets every key
- * declared in CACHE_KEYS. A model usually attaches {@see InvalidatesCache} so
+ * declared in CACHE_KEYS. A model usually attaches {@see UseInvalidatesCache} so
  * any insert/update/delete invalidates the cache automatically.
  */
 abstract class BaseCache
@@ -155,11 +157,14 @@ abstract class BaseCache
 
         $ttl ??= $this->defaultTtl();
 
+        /** @var Closure(): mixed $closure */
+        $closure = $resolver instanceof Closure ? $resolver : Closure::fromCallable($resolver);
+
         if ($ttl === null) {
-            return $this->store()->rememberForever($key, $resolver);
+            return $this->store()->rememberForever($key, $closure);
         }
 
-        return $this->store()->remember($key, $ttl, $resolver);
+        return $this->store()->remember($key, $ttl, $closure);
     }
 
     /**

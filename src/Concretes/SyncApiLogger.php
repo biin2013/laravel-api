@@ -15,6 +15,9 @@ class SyncApiLogger implements ApiLoggerInterface
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $record
+     */
     public function log(array $record): void
     {
         $this->writer->write($record);

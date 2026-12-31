@@ -2,6 +2,7 @@
 
 namespace Biin2013\LaravelApi\Models;
 
+use Biin2013\LaravelApi\Concerns\UseDataTimeFormatter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Traits\Macroable;
 
@@ -27,6 +28,7 @@ abstract class ApiModel extends Model
         __call as macroCall;
         __callStatic as staticMacroCall;
     }
+    use UseDataTimeFormatter;
 
     /**
      * @var list<string>

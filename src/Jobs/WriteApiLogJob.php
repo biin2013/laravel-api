@@ -14,6 +14,9 @@ class WriteApiLogJob implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
 
+    /**
+     * @param array<string, mixed> $record
+     */
     public function __construct(
         public array $record,
     ) {

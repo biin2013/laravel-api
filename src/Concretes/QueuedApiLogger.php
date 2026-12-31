@@ -21,6 +21,9 @@ class QueuedApiLogger implements ApiLoggerInterface
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $record
+     */
     public function log(array $record): void
     {
         $job = new WriteApiLogJob($record);

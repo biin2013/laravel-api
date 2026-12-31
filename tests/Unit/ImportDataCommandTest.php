@@ -58,17 +58,27 @@ class ImportDataCommandTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
     private function writeFile(array $config, string $dataBody): void
     {
         $configCode = var_export($config, true);
         file_put_contents($this->dataFile, "<?php\n\nreturn ['config' => {$configCode}, 'data' => {$dataBody}];\n");
     }
 
+    /**
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
     private function baseConfig(array $extra = []): array
     {
         return array_merge(['table' => 'import_categories', 'unique' => ['code']], $extra);
     }
 
+    /**
+     * @param array<string, mixed> $options
+     */
     private function runCommand(array $options = []): \Illuminate\Testing\PendingCommand
     {
         return $this->artisan('api:data:import', array_merge(['file' => $this->dataFile], $options));

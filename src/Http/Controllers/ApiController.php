@@ -46,6 +46,8 @@ abstract class ApiController
 
     /**
      * Build a success envelope without rendering it.
+     *
+     * @param string|array<string, mixed>|null $message
      */
     protected function success(mixed $data = null, string|array|null $message = null): ApiResponse
     {
@@ -55,6 +57,8 @@ abstract class ApiController
     /**
      * Build a failure envelope. Message is taken from the error-code registry
      * when omitted.
+     *
+     * @param string|array<string, mixed>|null $message
      */
     protected function fail(int $code, string|array|null $message = null, mixed $data = null): ApiResponse
     {

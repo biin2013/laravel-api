@@ -9,6 +9,7 @@ interface TokenServiceInterface
     /**
      * Issue a new access token.
      *
+     * @param array<int, string> $abilities
      * @return array{access_token: string, token_type: string, expires_in: int|null}
      */
     public function issue(Authenticatable $user, ?string $name = null, array $abilities = ['*'], ?int $ttl = null): array;

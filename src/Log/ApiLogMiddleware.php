@@ -86,6 +86,10 @@ class ApiLogMiddleware
         return $this->truncate(json_encode($masked, JSON_UNESCAPED_UNICODE) ?: '');
     }
 
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
     protected function mask(array $data): array
     {
         $sensitive = array_map(

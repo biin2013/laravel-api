@@ -19,6 +19,9 @@ abstract class AbstractLoginMethod implements LoginMethodInterface
 
     /**
      * Abort with a custom code/message (e.g. an expired SMS code).
+     *
+     * @param string|array<string, mixed>|null $message
+     * @param array<string, mixed> $data
      */
     protected function fail(int $code, string|array|null $message = null, array $data = []): never
     {
