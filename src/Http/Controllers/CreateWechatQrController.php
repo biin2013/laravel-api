@@ -4,7 +4,6 @@ namespace Biin2013\LaravelApi\Http\Controllers;
 
 use Biin2013\LaravelApi\Auth\Services\WechatQrService;
 use Biin2013\LaravelApi\Response\ApiResponse;
-use Illuminate\Http\Request;
 
 /**
  * POST /auth/wechat/qr — create a WeChat QR login ticket.
@@ -20,7 +19,7 @@ class CreateWechatQrController extends ApiController
     ) {
     }
 
-    public function handle(Request $request): ApiResponse
+    public function handle(): ApiResponse
     {
         $result = $this->qr->create();
 

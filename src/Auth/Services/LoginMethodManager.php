@@ -101,6 +101,36 @@ class LoginMethodManager
         return $this->get($name === '' ? $this->default : $name);
     }
 
+    /**
+     * Resolve the login method from HTTP input.
+     *
+     * The route parameter wins; otherwise the configured method field in the
+     * input data selects the method. A non-string field value is rejected with
+     * 400 rather than surfacing as a validation error, preserving the
+     * historical "unsupported login method" contract.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function resolveFromInput(array $data, ?string $routeMethod = null): LoginMethodInterface
+    {
+        if ($routeMethod !== null) {
+            return $this->resolve($routeMethod);
+        }
+
+        $field = config('api.auth.method_field', 'method');
+        $value = $data[is_string($field) && $field !== '' ? $field : 'method'] ?? null;
+
+        if ($value !== null && ! is_string($value)) {
+            throw ApiException::of(
+                HttpStatus::BAD_REQUEST,
+                [],
+                'api::messages.unsupported_login_method'
+            );
+        }
+
+        return $this->resolve($value);
+    }
+
     public function has(string $name): bool
     {
         try {

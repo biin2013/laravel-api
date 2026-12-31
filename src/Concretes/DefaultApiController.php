@@ -3,6 +3,8 @@
 namespace Biin2013\LaravelApi\Concretes;
 
 use Biin2013\LaravelApi\Contracts\ApiControllerContract;
+use Biin2013\LaravelApi\Contracts\InputContract;
+use Biin2013\LaravelApi\Contracts\InputValidatorContract;
 use Biin2013\LaravelApi\Error\Handler as ApiHandler;
 use Biin2013\LaravelApi\Response\ApiResponse;
 use Biin2013\LaravelApi\Response\ResponseFactory;
@@ -53,7 +55,8 @@ class DefaultApiController implements ApiControllerContract
      */
     protected function resolveInput(Request $request, ReflectionMethod $handler): array
     {
-        $parameters = $this->routeParameters($request);
+        $routeParameters = $this->routeParameters($request);
+        $parameters = $routeParameters;
         $parameters['request'] = $request;
 
         foreach ($handler->getParameters() as $parameter) {
@@ -74,6 +77,14 @@ class DefaultApiController implements ApiControllerContract
                 continue;
             }
 
+            // Validated input: merge route parameters over request input
+            // (route parameters win), run the declared validator, then build
+            // the DTO from the whitelisted result.
+            if (is_subclass_of($class, InputContract::class)) {
+                $parameters[$name] = $this->resolveValidatedInput($class, $request, $routeParameters);
+                continue;
+            }
+
             // DTO convention: public static fromRequest(Request $request): static
             if (method_exists($class, 'fromRequest')) {
                 $parameters[$name] = $class::fromRequest($request);
@@ -81,6 +92,37 @@ class DefaultApiController implements ApiControllerContract
         }
 
         return $parameters;
+    }
+
+    /**
+     * Resolve an InputContract DTO through its validator.
+     *
+     * Route parameters are merged over query + body input so the route value
+     * wins on collision; path identifiers therefore cannot be overridden by
+     * the request body, and validators see a single uniform data set.
+     *
+     * @param  class-string<InputContract>  $class
+     * @param  array<string, mixed>  $routeParameters
+     */
+    protected function resolveValidatedInput(string $class, Request $request, array $routeParameters): InputContract
+    {
+        $validatorClass = $class::validator();
+
+        if (! class_exists($validatorClass)) {
+            throw new LogicException("Input [{$class}] declares an unknown validator [{$validatorClass}].");
+        }
+
+        $validator = app($validatorClass);
+
+        if (! $validator instanceof InputValidatorContract) {
+            throw new LogicException(
+                "Validator [{$validatorClass}] for input [{$class}] must implement " . InputValidatorContract::class . '.'
+            );
+        }
+
+        $data = $routeParameters + $request->all();
+
+        return $class::fromValidated($validator->validate($data));
     }
 
     /**

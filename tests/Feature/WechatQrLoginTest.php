@@ -95,6 +95,14 @@ class WechatQrLoginTest extends TestCase
             ->assertJson(['code' => 0, 'data' => ['scene_id' => $sceneId, 'status' => 'pending']]);
     }
 
+    public function test_status_requires_scene_id(): void
+    {
+        $this->postJson('/auth/wechat/qr/status', [])
+            ->assertOk()
+            ->assertJsonPath('code', 422)
+            ->assertJsonStructure(['data' => ['errors' => ['scene_id']]]);
+    }
+
     public function test_status_reports_confirmed_after_scan(): void
     {
         $sceneId = $this->createQr();

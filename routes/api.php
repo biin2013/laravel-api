@@ -36,8 +36,16 @@ Route::middleware('auth:sanctum')->group(function () {
     }
 });
 
-// Registered last so /auth/token/refresh keeps precedence over {method}.
+// Registered last so /auth/token/refresh keeps precedence over the method
+// segment. The placeholder name matches the configured method field, so the
+// route value and the body field share one key after the pipeline merges
+// route parameters over request input (route value wins).
 if (config('api.auth.routes.issue', true)) {
-    Route::post('token/{method}', IssueTokenController::class)
-        ->where('method', '(?!refresh$)[A-Za-z0-9_-]+');
+    $methodField = config('api.auth.method_field', 'method');
+    $methodField = is_string($methodField) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $methodField)
+        ? $methodField
+        : 'method';
+
+    Route::post("token/{{$methodField}}", IssueTokenController::class)
+        ->where($methodField, '(?!refresh$)[A-Za-z0-9_-]+');
 }

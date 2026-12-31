@@ -38,9 +38,7 @@ class TokenIssueService extends ApiService
      */
     public function issue(Request $request, ?string $method = null): array
     {
-        $methodName = $this->resolveMethodName($request, $method);
-
-        $loginMethod = $this->methods->resolve($methodName);
+        $loginMethod = $this->methods->resolveFromInput($request->all(), $method);
 
         $user = $loginMethod->authenticate($request);
         if ($user === null) {
@@ -56,8 +54,9 @@ class TokenIssueService extends ApiService
     /**
      * Validation rules for the login method selected by the request.
      *
-     * The controller uses these to validate input (a 422 concern); the method
-     * is selected here so the rules match the same method `issue()` will use.
+     * @deprecated Input rules are owned by IssueTokenValidator; this method
+     *             is kept for backward compatibility and will be removed in
+     *             the next major version.
      *
      * @return array<string, mixed>
      *
@@ -65,29 +64,6 @@ class TokenIssueService extends ApiService
      */
     public function rulesFor(Request $request, ?string $method = null): array
     {
-        return $this->methods->resolve($this->resolveMethodName($request, $method))->rules();
-    }
-
-    /**
-     * Pick the login method name: the route segment first, then the
-     * configured method field in the request body.
-     */
-    protected function resolveMethodName(Request $request, ?string $method): ?string
-    {
-        if ($method !== null) {
-            return $method;
-        }
-
-        $field = config('api.auth.method_field', 'method');
-        $value = $request->input(is_string($field) && $field !== '' ? $field : 'method');
-
-        if ($value !== null && !is_string($value)) {
-            throw ApiException::of(
-                HttpStatus::BAD_REQUEST,
-                message: 'api::messages.unsupported_login_method'
-            );
-        }
-
-        return $value;
+        return $this->methods->resolveFromInput($request->all(), $method)->rules();
     }
 }

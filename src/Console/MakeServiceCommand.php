@@ -7,12 +7,13 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 
 /**
- * Scaffolds a business service with a companion input DTO and a unit test.
+ * Scaffolds a business service with its input DTO, input validator and unit
+ * tests.
  *
- * A service holds the business logic (extending Services\ApiService); the DTO
- * carries request input via a fromRequest() factory that ApiController
- * auto-resolves; the test provides a starting skeleton. Controllers are left
- * as thin forwarders per docs/分层规范.md.
+ * A service holds the business logic (extending Services\ApiService); the
+ * validator extends Validation\ApiValidator and validates request input; the
+ * DTO implements Contracts\InputContract so the controller pipeline validates
+ * input and injects the DTO automatically; each piece gets a test skeleton.
  */
 class MakeServiceCommand extends Command
 {
@@ -20,7 +21,7 @@ class MakeServiceCommand extends Command
                             {name : Service name, e.g. Order\\PlaceOrder or PlaceOrder}
                             {--force : Overwrite existing files}';
 
-    protected $description = 'Create a business service, its input DTO and a unit test';
+    protected $description = 'Create a business service, its input DTO, validator and unit tests';
 
     public function handle(Filesystem $files): int
     {
@@ -31,40 +32,63 @@ class MakeServiceCommand extends Command
             return self::FAILURE;
         }
 
-        [$serviceClass, $namespaceSuffix, $domain, $dtoClass] = $this->parseName($raw);
+        [$serviceClass, $namespaceSuffix, , $dtoClass] = $this->parseName($raw);
+        $validatorClass = $serviceClass . 'Validator';
 
-        $serviceFqcn = 'App\\Services' . ($namespaceSuffix !== '' ? '\\' . $namespaceSuffix : '') . '\\' . $serviceClass;
-        $dtoFqcn = 'App\\Dtos' . ($namespaceSuffix !== '' ? '\\' . $namespaceSuffix : '') . '\\' . $dtoClass;
+        $namespaceSuffix = $namespaceSuffix !== '' ? '\\' . $namespaceSuffix : '';
 
-        $servicePath = base_path('app/Services/' . str_replace('\\', '/', $namespaceSuffix) . '/' . $serviceClass . '.php');
-        $servicePath = rtrim(str_replace('//', '/', $servicePath), '/');
+        $serviceFqcn = 'App\\Services' . $namespaceSuffix . '\\' . $serviceClass;
+        $dtoFqcn = 'App\\Dtos' . $namespaceSuffix . '\\' . $dtoClass;
+        $validatorFqcn = 'App\\Validators' . $namespaceSuffix . '\\' . $validatorClass;
 
-        $dtoPath = base_path('app/Dtos/' . str_replace('\\', '/', $namespaceSuffix) . '/' . $dtoClass . '.php');
-        $dtoPath = rtrim(str_replace('//', '/', $dtoPath), '/');
+        $subPath = $namespaceSuffix !== '' ? str_replace('\\', '/', $namespaceSuffix) . '/' : '';
 
-        $testPath = base_path('tests/Unit/Services/' . str_replace('\\', '/', $namespaceSuffix) . '/' . $serviceClass . 'Test.php');
-        $testPath = rtrim(str_replace('//', '/', $testPath), '/');
+        $servicePath = base_path('app/Services/' . $subPath . $serviceClass . '.php');
+        $dtoPath = base_path('app/Dtos/' . $subPath . $dtoClass . '.php');
+        $validatorPath = base_path('app/Validators/' . $subPath . $validatorClass . '.php');
+        $serviceTestPath = base_path('tests/Unit/Services/' . $subPath . $serviceClass . 'Test.php');
+        $validatorTestPath = base_path('tests/Unit/Validators/' . $subPath . $validatorClass . 'Test.php');
 
-        if (!$this->option('force') && ($files->exists($servicePath) || $files->exists($dtoPath) || $files->exists($testPath))) {
+        $paths = [$servicePath, $dtoPath, $validatorPath, $serviceTestPath, $validatorTestPath];
+
+        if (!$this->option('force') && $this->anyExists($files, $paths)) {
             $this->error('One or more target files already exist. Use --force to overwrite.');
             return self::FAILURE;
         }
 
-        $files->ensureDirectoryExists(dirname($servicePath));
-        $files->ensureDirectoryExists(dirname($dtoPath));
-        $files->ensureDirectoryExists(dirname($testPath));
+        foreach ([$servicePath, $dtoPath, $validatorPath, $serviceTestPath, $validatorTestPath] as $path) {
+            $files->ensureDirectoryExists(dirname($path));
+        }
 
         $files->put($servicePath, $this->serviceStub($serviceFqcn, $serviceClass, $dtoFqcn, $dtoClass));
-        $files->put($dtoPath, $this->dtoStub($dtoFqcn, $dtoClass));
-        $files->put($testPath, $this->testStub($serviceFqcn, $serviceClass));
+        $files->put($dtoPath, $this->dtoStub($dtoFqcn, $dtoClass, $validatorFqcn, $validatorClass));
+        $files->put($validatorPath, $this->validatorStub($validatorFqcn, $validatorClass));
+        $files->put($serviceTestPath, $this->serviceTestStub($serviceFqcn, $serviceClass));
+        $files->put($validatorTestPath, $this->validatorTestStub($validatorFqcn, $validatorClass));
 
         $this->info("Service [{$serviceClass}] created.");
-        $this->line("  Service: {$servicePath}");
-        $this->line("  DTO:     {$dtoPath}");
-        $this->line("  Test:    {$testPath}");
-        $this->line('Next: implement the business logic in the service, declare input fields in the DTO, and add a thin ApiController forwarder.');
+        $this->line("  Service:   {$servicePath}");
+        $this->line("  DTO:       {$dtoPath}");
+        $this->line("  Validator: {$validatorPath}");
+        $this->line("  Test:      {$serviceTestPath}");
+        $this->line("  Test:      {$validatorTestPath}");
+        $this->line('Next: declare fields and rules in the validator, mirror them in the DTO fromValidated(), implement the service, and add a thin ApiController whose handle() takes the input DTO.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param  list<string>  $paths
+     */
+    protected function anyExists(Filesystem $files, array $paths): bool
+    {
+        foreach ($paths as $path) {
+            if ($files->exists($path)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -87,19 +111,19 @@ class MakeServiceCommand extends Command
 
     protected function serviceStub(string $fqcn, string $serviceClass, string $dtoFqcn, string $dtoClass): string
     {
-        $shortDto = $dtoClass;
+        $namespace = $this->namespaceOf($fqcn);
 
         return <<<PHP
 <?php
 
-namespace {$this->namespaceOf($fqcn)};
+namespace {$namespace};
 
 use {$dtoFqcn};
 use Biin2013\\LaravelApi\\Services\\ApiService;
 
 class {$serviceClass} extends ApiService
 {
-    public function __invoke({$shortDto} \$input): mixed
+    public function __invoke({$dtoClass} \$input): mixed
     {
         // Implement the business logic here. Failures use \$this->fail() /
         // \$this->notFound(); atomic writes use \$this->transaction().
@@ -109,38 +133,106 @@ class {$serviceClass} extends ApiService
 PHP;
     }
 
-    protected function dtoStub(string $fqcn, string $dtoClass): string
-    {
+    protected function dtoStub(
+        string $fqcn,
+        string $dtoClass,
+        string $validatorFqcn,
+        string $validatorClass,
+    ): string {
+        $namespace = $this->namespaceOf($fqcn);
+
         return <<<PHP
 <?php
 
-namespace {$this->namespaceOf($fqcn)};
+namespace {$namespace};
 
-use Illuminate\\Http\\Request;
+use {$validatorFqcn};
+use Biin2013\\LaravelApi\\Contracts\\InputContract;
 
-class {$dtoClass}
+final class {$dtoClass} implements InputContract
 {
-    public static function fromRequest(Request \$request): static
+    public function __construct(
+        // public readonly string \$name,
+    ) {
+    }
+
+    public static function validator(): string
     {
-        return new static();
+        return {$validatorClass}::class;
+    }
+
+    public static function fromValidated(array \$validated): static
+    {
+        // Only read keys declared in the validator's rules().
+        return new static(
+            // name: (string) \$validated['name'],
+        );
     }
 }
 PHP;
     }
 
-    protected function testStub(string $serviceFqcn, string $serviceClass): string
+    protected function validatorStub(string $fqcn, string $validatorClass): string
     {
-        $namespace = $this->namespaceOf($serviceFqcn);
+        $namespace = $this->namespaceOf($fqcn);
 
         return <<<PHP
 <?php
 
-namespace Tests\\Unit\\Services\\{$this->unitNamespaceSuffix($serviceFqcn)};
+namespace {$namespace};
+
+use Biin2013\\LaravelApi\\Validation\\ApiValidator;
+
+final class {$validatorClass} extends ApiValidator
+{
+    protected function rules(array \$data): array
+    {
+        // \$data holds route parameters merged over query + body input; the
+        // route value wins on key collision. Only keys declared in rules()
+        // reach the input DTO. Customise messages via messages() / attributes().
+        return [
+            // 'name' => ['required', 'string'],
+        ];
+    }
+}
+PHP;
+    }
+
+    protected function serviceTestStub(string $serviceFqcn, string $serviceClass): string
+    {
+        $namespace = $this->testNamespace('Services', $serviceFqcn);
+
+        return <<<PHP
+<?php
+
+namespace {$namespace};
 
 use {$serviceFqcn};
 use PHPUnit\\Framework\\TestCase;
 
 class {$serviceClass}Test extends TestCase
+{
+    public function test_example(): void
+    {
+        \$this->assertTrue(true);
+    }
+}
+PHP;
+    }
+
+    protected function validatorTestStub(string $validatorFqcn, string $validatorClass): string
+    {
+        $namespace = $this->testNamespace('Validators', $validatorFqcn);
+
+        return <<<PHP
+<?php
+
+namespace {$namespace};
+
+use {$validatorFqcn};
+use PHPUnit\\Framework\\TestCase;
+
+class {$validatorClass}Test extends TestCase
 {
     public function test_example(): void
     {
@@ -157,16 +249,20 @@ PHP;
         return $pos === false ? '' : substr($fqcn, 0, $pos);
     }
 
-    protected function unitNamespaceSuffix(string $fqcn): string
+    /**
+     * Build the test namespace: Tests\Unit\{layer}\{suffix from the app FQCN}.
+     */
+    protected function testNamespace(string $layer, string $fqcn): string
     {
-        // Derive the namespace between App\Services\ and the class name.
-        $prefix = 'App\\Services';
+        $base = "Tests\\Unit\\{$layer}";
         $ns = $this->namespaceOf($fqcn);
 
+        $prefix = $layer === 'Services' ? 'App\\Services' : 'App\\Validators';
+
         if ($ns === $prefix || !str_starts_with($ns, $prefix . '\\')) {
-            return '';
+            return $base;
         }
 
-        return substr($ns, strlen($prefix) + 1);
+        return $base . '\\' . substr($ns, strlen($prefix) + 1);
     }
 }

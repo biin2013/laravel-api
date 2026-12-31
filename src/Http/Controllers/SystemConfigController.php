@@ -3,7 +3,6 @@
 namespace Biin2013\LaravelApi\Http\Controllers;
 
 use Biin2013\LaravelApi\Response\ApiResponse;
-use Illuminate\Http\Request;
 
 /**
  * GET /system/config — expose public system configuration flags.
@@ -15,7 +14,7 @@ use Illuminate\Http\Request;
  */
 class SystemConfigController extends ApiController
 {
-    public function handle(Request $request): ApiResponse
+    public function handle(): ApiResponse
     {
         return $this->success([
             'sms_login_enabled' => (bool) config('api.auth.sms.enabled', false),

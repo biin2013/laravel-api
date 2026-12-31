@@ -123,6 +123,22 @@ class MultiLoginTest extends TestCase
             ->assertJsonPath('code', 400);
     }
 
+    public function test_route_method_takes_precedence_over_body_method_field(): void
+    {
+        $this->stubTokenService();
+        $manager = $this->app->make(LoginMethodManager::class);
+        $manager->register(FakeSmsLoginMethod::class);
+        $manager->register(FakeWechatQrLoginMethod::class);
+
+        // The route selects sms (phone + 4-digit code) while the body claims
+        // wechat_qr (code only). The 422 on phone proves the route value won
+        // after the pipeline merged route parameters over request input.
+        $this->postJson('/auth/token/sms', ['method' => 'wechat_qr', 'code' => '1234'])
+            ->assertOk()
+            ->assertJsonPath('code', 422)
+            ->assertJsonStructure(['data' => ['errors' => ['phone']]]);
+    }
+
     public function test_method_field_name_is_configurable(): void
     {
         $this->stubTokenService();

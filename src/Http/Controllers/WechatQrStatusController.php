@@ -2,16 +2,15 @@
 
 namespace Biin2013\LaravelApi\Http\Controllers;
 
+use Biin2013\LaravelApi\Auth\Inputs\WechatQrStatusInput;
 use Biin2013\LaravelApi\Auth\Services\WechatQrService;
 use Biin2013\LaravelApi\Response\ApiResponse;
-use Illuminate\Http\Request;
 
 /**
  * POST /auth/wechat/qr/status — poll the scan status of a QR login ticket.
  *
- * Returns the current status (pending / scanned / confirmed) so the client can
- * render the standard WeChat login UX (e.g. an "already scanned, awaiting
- * confirmation" overlay) before exchanging the scene id for a token.
+ * Input is validated by WechatQrStatusValidator through the controller
+ * pipeline; the controller only forwards the validated DTO to WechatQrService.
  */
 class WechatQrStatusController extends ApiController
 {
@@ -20,13 +19,9 @@ class WechatQrStatusController extends ApiController
     ) {
     }
 
-    public function handle(Request $request): ApiResponse
+    public function handle(WechatQrStatusInput $input): ApiResponse
     {
-        $this->validate($request, [
-            'scene_id' => ['required', 'string'],
-        ]);
-
-        $result = $this->qr->status((string) $request->input('scene_id'));
+        $result = $this->qr->status($input->sceneId);
 
         return $this->success($result, 'api::messages.wechat_qr_status');
     }

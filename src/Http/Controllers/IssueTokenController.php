@@ -2,6 +2,7 @@
 
 namespace Biin2013\LaravelApi\Http\Controllers;
 
+use Biin2013\LaravelApi\Auth\Inputs\IssueTokenInput;
 use Biin2013\LaravelApi\Auth\Services\TokenIssueService;
 use Biin2013\LaravelApi\Response\ApiResponse;
 use Illuminate\Http\Request;
@@ -9,9 +10,11 @@ use Illuminate\Http\Request;
 /**
  * POST /auth/token (or /auth/token/{method}) — exchange credentials for an access token.
  *
- * Thin forwarder: validates the input, delegates the credential exchange to
- * TokenIssueService and wraps the result. All authentication orchestration
- * (method selection, authenticate, token issuing) lives in the service layer.
+ * Input is validated by IssueTokenValidator, whose rules depend on the selected
+ * login method (route parameter wins over the configured method field). The
+ * controller forwards the validated method to TokenIssueService; credential
+ * reading still goes through the Request until login methods migrate to array
+ * credentials.
  */
 class IssueTokenController extends ApiController
 {
@@ -20,11 +23,9 @@ class IssueTokenController extends ApiController
     ) {
     }
 
-    public function handle(Request $request, ?string $method = null): ApiResponse
+    public function handle(IssueTokenInput $input, Request $request): ApiResponse
     {
-        $this->validate($request, $this->issuer->rulesFor($request, $method));
-
-        $result = $this->issuer->issue($request, $method);
+        $result = $this->issuer->issue($request, $input->method);
 
         return $this->success($result, 'api::messages.token_issued');
     }

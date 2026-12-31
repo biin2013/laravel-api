@@ -25,7 +25,7 @@ class MakeServiceCommandTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_scaffolds_service_dto_and_test(): void
+    public function test_scaffolds_service_dto_validator_and_tests(): void
     {
         $this->artisan('api:service:make', ['name' => 'PlaceOrder'])
             ->assertSuccessful()
@@ -39,13 +39,28 @@ class MakeServiceCommandTest extends TestCase
 
         $dto = file_get_contents($this->tmp . '/app/app/Dtos/PlaceOrderInput.php');
         $this->assertStringContainsString('namespace App\Dtos;', $dto);
-        $this->assertStringContainsString('public static function fromRequest(Request $request): static', $dto);
+        $this->assertStringContainsString('use App\Validators\PlaceOrderValidator;', $dto);
+        $this->assertStringContainsString('use Biin2013\LaravelApi\Contracts\InputContract;', $dto);
+        $this->assertStringContainsString('final class PlaceOrderInput implements InputContract', $dto);
+        $this->assertStringContainsString('public static function validator(): string', $dto);
+        $this->assertStringContainsString('return PlaceOrderValidator::class;', $dto);
+        $this->assertStringContainsString('public static function fromValidated(array $validated): static', $dto);
+
+        $validator = file_get_contents($this->tmp . '/app/app/Validators/PlaceOrderValidator.php');
+        $this->assertStringContainsString('namespace App\Validators;', $validator);
+        $this->assertStringContainsString('use Biin2013\LaravelApi\Validation\ApiValidator;', $validator);
+        $this->assertStringContainsString('final class PlaceOrderValidator extends ApiValidator', $validator);
+        $this->assertStringContainsString('protected function rules(array $data): array', $validator);
 
         $test = file_get_contents($this->tmp . '/app/tests/Unit/Services/PlaceOrderTest.php');
         $this->assertStringContainsString('class PlaceOrderTest extends TestCase', $test);
+
+        $validatorTest = file_get_contents($this->tmp . '/app/tests/Unit/Validators/PlaceOrderValidatorTest.php');
+        $this->assertStringContainsString('use App\Validators\PlaceOrderValidator;', $validatorTest);
+        $this->assertStringContainsString('class PlaceOrderValidatorTest extends TestCase', $validatorTest);
     }
 
-    public function test_nested_name_derives_namespace_and_dto(): void
+    public function test_nested_name_derives_namespace_dto_and_validator(): void
     {
         $this->artisan('api:service:make', ['name' => 'Order\\PlaceOrder'])
             ->assertSuccessful();
@@ -56,9 +71,16 @@ class MakeServiceCommandTest extends TestCase
 
         $dto = file_get_contents($this->tmp . '/app/app/Dtos/Order/PlaceOrderInput.php');
         $this->assertStringContainsString('namespace App\Dtos\Order;', $dto);
+        $this->assertStringContainsString('use App\Validators\Order\PlaceOrderValidator;', $dto);
+
+        $validator = file_get_contents($this->tmp . '/app/app/Validators/Order/PlaceOrderValidator.php');
+        $this->assertStringContainsString('namespace App\Validators\Order;', $validator);
 
         $test = file_get_contents($this->tmp . '/app/tests/Unit/Services/Order/PlaceOrderTest.php');
         $this->assertStringContainsString('namespace Tests\Unit\Services\Order;', $test);
+
+        $validatorTest = file_get_contents($this->tmp . '/app/tests/Unit/Validators/Order/PlaceOrderValidatorTest.php');
+        $this->assertStringContainsString('namespace Tests\Unit\Validators\Order;', $validatorTest);
     }
 
     public function test_rejects_empty_name(): void
@@ -71,6 +93,19 @@ class MakeServiceCommandTest extends TestCase
     public function test_force_is_required_to_overwrite(): void
     {
         $this->artisan('api:service:make', ['name' => 'PlaceOrder'])->assertSuccessful();
+
+        $this->artisan('api:service:make', ['name' => 'PlaceOrder'])
+            ->expectsOutputToContain('already exist')
+            ->assertFailed();
+
+        $this->artisan('api:service:make', ['name' => 'PlaceOrder', '--force' => true])
+            ->assertSuccessful();
+    }
+
+    public function test_existing_any_scaffolded_file_blocks_without_force(): void
+    {
+        mkdir($this->tmp . '/app/app/Validators', 0777, true);
+        file_put_contents($this->tmp . '/app/app/Validators/PlaceOrderValidator.php', '<?php');
 
         $this->artisan('api:service:make', ['name' => 'PlaceOrder'])
             ->expectsOutputToContain('already exist')

@@ -107,7 +107,7 @@ Route::get('/goods/{id}', ShowGoodsController::class);
 
 抛出的任何异常（含 `ApiException`、校验失败）都会被转成标准错误结构，无需在控制器里 try/catch。
 
-基类还提供了 `success()`、`fail()`、`validate()` 三个辅助方法。参数接收支持：路由参数按名字注入、`Request`、容器里的服务、自动验证的 `FormRequest`，以及提供 `fromRequest(Request)` 静态方法的 DTO。
+基类还提供了 `success()`、`fail()`、`validate()` 三个辅助方法（`validate()` 已弃用，请改用下方输入验证层）。参数接收支持：路由参数按名字注入、`Request`、容器里的服务、自动验证的 `FormRequest`、实现 `InputContract` 的输入 DTO（管道自动校验后注入），以及提供 `fromRequest(Request)` 静态方法的旧式 DTO。
 
 ### 扩展与替换控制器基类
 
@@ -121,6 +121,63 @@ use Biin2013\LaravelApi\Contracts\ApiControllerContract;
 
 app()->bind(ApiControllerContract::class, MyApiController::class);
 ```
+
+## 输入验证层（Validator 与 InputContract）
+
+输入合法性校验从控制器中独立出来，链路为 **Controller → Validator → Input DTO → Service**：
+
+- **Validator** 继承 `Validation\ApiValidator`，声明 `rules()`，可按需覆盖 `prepare()`（归一化，如去空格、空串转 `null`）、`messages()`、`attributes()`。验证器从容器解析，可注入依赖，必须无状态。
+- **Input DTO** 实现 `Contracts\InputContract`：`validator()` 指向其验证器，`fromValidated()` 只从**白名单**结果构造只读属性并显式转型。
+- 控制器 `handle()` 直接类型提示 DTO，基类流水线自动解析验证器、把**路由参数按路由优先合并**到 `$request->all()`（query + body）后统一校验并注入 DTO；控制器不再出现规则与 `$request->input()` 取参。
+
+```php
+final class PlaceOrderValidator extends ApiValidator
+{
+    protected function rules(array $data): array
+    {
+        return [
+            'id' => ['required', 'integer'],
+            'sku' => ['required', 'string'],
+            'quantity' => ['required', 'integer', 'min:1'],
+        ];
+    }
+}
+
+final class PlaceOrderInput implements InputContract
+{
+    public function __construct(
+        public readonly string $sku,
+        public readonly int $quantity,
+    ) {}
+
+    public static function validator(): string { return PlaceOrderValidator::class; }
+
+    public static function fromValidated(array $validated): static
+    {
+        return new static(sku: (string) $validated['sku'], quantity: (int) $validated['quantity']);
+    }
+}
+
+final class PlaceOrderController extends ApiController
+{
+    public function __construct(protected OrderService $orders) {}
+
+    public function handle(PlaceOrderInput $input): ApiResponse
+    {
+        return $this->success($this->orders->place($input));
+    }
+}
+```
+
+约定与边界：
+
+- **只传验证过的字段**：`validate()` 返回规则中声明的键（白名单），嵌套数组须用 `array:key1,key2` 或 `*.` 收窄。
+- **路由参数统一校验、路由优先**：管道以 `路由参数 + $request->all()` 合并为同一校验数据，同名键**路由参数覆盖请求体/查询串**（请求体无法伪造或清空路径标识，如 `{id}`）；在 `rules()` 中声明即可像普通字段一样校验并进入 DTO，未声明的路由参数仍可按参数名注入（如 `handle(string $id, PlaceOrderInput $input)`）。
+- **校验与业务规则分工**：验证层只做输入合法性（必填/类型/格式/长度），失败抛 `ValidationException`，收敛为 `code: 422` 与 `data.errors`；依赖业务状态的规则仍在 Service 抛 `ApiException`。
+- **配置错误不静默**：声明的验证器不存在或未实现 `InputValidatorContract` 时抛 `LogicException`（`code: 500`），不会回退旧路径。
+- **兼容**：`FormRequest`、未实现 `InputContract` 的 `fromRequest()` DTO 与 `validate()` 助手继续可用；`InputContract` 判断优先于 `fromRequest()`。内置验证器示例见 `Auth\Validators\{SendSmsCodeValidator, WechatQrStatusValidator, IssueTokenValidator}`（`IssueTokenValidator` 按登录方式动态取规则）。
+
+可用 `php artisan api:service:make Order\PlaceOrder` 生成服务、输入 DTO、验证器与两份单元测试骨架。
 
 ## 业务服务基类
 
@@ -155,7 +212,7 @@ ApiService::macro('findOrFail', function (string $model, mixed $id): mixed {
 });
 ```
 
-可用 `php artisan api:service:make Order\PlaceOrder` 生成服务、输入 DTO 与单元测试骨架。
+可用 `php artisan api:service:make Order\PlaceOrder` 生成服务、输入 DTO、验证器与单元测试骨架（见「输入验证层」）。
 
 ## 模型基类
 

@@ -65,6 +65,10 @@ abstract class ApiController
     /**
      * Validate input inside handle(); failures become code 422 with errors data.
      *
+     * @deprecated Declare input rules in a dedicated Validator class and type
+     *             the handle() parameter against an InputContract DTO instead;
+     *             the pipeline validates and injects it automatically.
+     *
      * @return array<string, mixed>
      */
     protected function validate(Request $request, array $rules, array $messages = [], array $attributes = []): array

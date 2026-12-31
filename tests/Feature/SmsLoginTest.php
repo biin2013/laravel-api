@@ -161,6 +161,33 @@ class SmsLoginTest extends TestCase
             ->assertJson(['code' => 429, 'message' => 'please wait before requesting another code']);
     }
 
+    public function test_sending_code_requires_phone(): void
+    {
+        $this->postJson('/auth/sms/code', [])
+            ->assertOk()
+            ->assertJsonPath('code', 422)
+            ->assertJsonStructure(['data' => ['errors' => ['phone']]]);
+    }
+
+    public function test_purpose_is_trimmed_and_blank_falls_back_to_service_default(): void
+    {
+        $this->postJson('/auth/sms/code', ['phone' => '13800138000', 'purpose' => '   '])
+            ->assertOk()
+            ->assertJson(['code' => 0]);
+
+        $row = SmsCode::query()->where('phone', '13800138000')->first();
+        $this->assertNotNull($row);
+        $this->assertSame('login', $row->purpose);
+
+        $this->postJson('/auth/sms/code', ['phone' => '13900139000', 'purpose' => ' reset '])
+            ->assertOk()
+            ->assertJson(['code' => 0]);
+
+        $custom = SmsCode::query()->where('phone', '13900139000')->first();
+        $this->assertNotNull($custom);
+        $this->assertSame('reset', $custom->purpose);
+    }
+
     protected function makeProvider(Authenticatable $user)
     {
         $provider = $this->createStub(\Illuminate\Contracts\Auth\UserProvider::class);
