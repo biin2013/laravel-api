@@ -243,7 +243,7 @@ php artisan api:error-codes --format=json
 用户模型需要使用 `Laravel\Sanctum\HasApiTokens` trait。端点：
 
 ```
-POST /auth/token              默认密码登录 { email, password }
+POST /auth/token              默认密码登录 { username, password }
 POST /auth/token/{method}     指定登录方式，如 /auth/token/sms
 POST /auth/token              { method: "sms", ... }   （字段名由 auth.method_field 配置）
 POST /auth/sms/code           请求短信验证码 { phone }（由 auth.routes.sms_code 开关，默认关闭）

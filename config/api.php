@@ -203,7 +203,7 @@ return [
             'sms_code' => false,
             'wechat_qr' => false,
         ],
-        'credentials' => ['email', 'password'],
+        'credentials' => ['username', 'password'],
 
         /*
          * SMS verification-code login.

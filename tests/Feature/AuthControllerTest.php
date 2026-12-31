@@ -75,7 +75,7 @@ class AuthControllerTest extends TestCase
         Auth::shouldReceive('attempt')->once()->andReturn(true);
         Auth::shouldReceive('user')->andReturn($user);
 
-        $this->postJson('/test-auth/token', ['email' => 'a@b.c', 'password' => 'secret'])
+        $this->postJson('/test-auth/token', ['username' => 'alice', 'password' => 'secret'])
             ->assertOk()
             ->assertJson([
                 'code' => 0,
@@ -101,7 +101,7 @@ class AuthControllerTest extends TestCase
         $this->app->instance(TokenServiceInterface::class, $tokens);
 
         Auth::shouldReceive('attempt')->once()->andReturn(false);
-        $this->postJson('/test-auth/token', ['email' => 'a@b.c', 'password' => 'bad'])
+        $this->postJson('/test-auth/token', ['username' => 'alice', 'password' => 'bad'])
             ->assertOk()
             ->assertJson(['code' => 401, 'message' => '凭证错误']);
 
@@ -109,7 +109,7 @@ class AuthControllerTest extends TestCase
         Auth::shouldReceive('user')->andReturn($user);
         Auth::shouldReceive('userResolver')->andReturn(fn () => $user);
 
-        $this->postJson('/test-auth/token', ['email' => 'a@b.c', 'password' => 'secret'])
+        $this->postJson('/test-auth/token', ['username' => 'alice', 'password' => 'secret'])
             ->assertOk()
             ->assertJson(['code' => 0, 'message' => '令牌已签发']);
 
@@ -127,7 +127,7 @@ class AuthControllerTest extends TestCase
         $this->app->setLocale('en');
 
         Auth::shouldReceive('attempt')->once()->andReturn(false);
-        $this->postJson('/test-auth/token', ['email' => 'a@b.c', 'password' => 'bad'])
+        $this->postJson('/test-auth/token', ['username' => 'alice', 'password' => 'bad'])
             ->assertOk()
             ->assertJson(['code' => 401, 'message' => 'Invalid credentials']);
     }

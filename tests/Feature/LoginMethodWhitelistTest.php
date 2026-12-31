@@ -27,7 +27,7 @@ class LoginMethodWhitelistTest extends TestCase
             ->assertOk()
             ->assertJson(['code' => 0]);
 
-        $this->postJson('/auth/token/password', ['email' => 'a@b.c', 'password' => 'secret'])
+        $this->postJson('/auth/token/password', ['username' => 'alice', 'password' => 'secret'])
             ->assertOk()
             ->assertJson(['code' => 400, 'data' => ['method' => 'password']]);
     }

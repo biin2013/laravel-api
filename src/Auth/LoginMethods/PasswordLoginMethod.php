@@ -21,7 +21,7 @@ class PasswordLoginMethod extends AbstractLoginMethod
 
     public function authenticate(Request $request): ?Authenticatable
     {
-        $credentials = $request->only((array) config('api.auth.credentials', ['email', 'password']));
+        $credentials = $request->only((array) config('api.auth.credentials', ['username', 'password']));
 
         return Auth::attempt($credentials) ? Auth::user() : null;
     }

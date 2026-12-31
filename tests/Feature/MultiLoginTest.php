@@ -38,10 +38,10 @@ class MultiLoginTest extends TestCase
         $this->stubTokenService();
         $user = $this->createStub(Authenticatable::class);
 
-        Auth::shouldReceive('attempt')->once()->with(['email' => 'a@b.c', 'password' => 'secret'])->andReturn(true);
+        Auth::shouldReceive('attempt')->once()->with(['username' => 'alice', 'password' => 'secret'])->andReturn(true);
         Auth::shouldReceive('user')->andReturn($user);
 
-        $this->postJson('/auth/token', ['email' => 'a@b.c', 'password' => 'secret'])
+        $this->postJson('/auth/token', ['username' => 'alice', 'password' => 'secret'])
             ->assertOk()
             ->assertJson([
                 'code' => 0,
@@ -149,7 +149,7 @@ class MultiLoginTest extends TestCase
             ->assertOk()
             ->assertJson(['code' => 0]);
 
-        $this->postJson('/auth/token/password', ['email' => 'a@b.c', 'password' => 'secret'])
+        $this->postJson('/auth/token/password', ['username' => 'alice', 'password' => 'secret'])
             ->assertOk()
             ->assertJsonPath('code', 401);
     }
