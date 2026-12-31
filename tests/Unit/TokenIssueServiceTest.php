@@ -71,42 +71,19 @@ class TokenIssueServiceTest extends TestCase
             $this->assertSame(400, $e->errorCode());
         }
     }
-
-    public function test_rules_for_returns_the_selected_methods_rules(): void
-    {
-        $method = new TokenIssueFakeLoginMethod('sms', null, ['phone' => ['required']]);
-
-        $tokens = $this->createStub(TokenServiceInterface::class);
-
-        $manager = $this->app->make(LoginMethodManager::class);
-        $manager->replace($method);
-
-        $service = new TokenIssueService($manager, $tokens);
-
-        $this->assertSame(['phone' => ['required']], $service->rulesFor(new Request(), 'sms'));
-    }
 }
 
 class TokenIssueFakeLoginMethod extends AbstractLoginMethod
 {
-    /**
-     * @param array<string, mixed> $rules
-     */
     public function __construct(
         protected string $methodName,
         protected ?Authenticatable $user,
-        protected array $rules = [],
     ) {
     }
 
     public function name(): string
     {
         return $this->methodName;
-    }
-
-    public function rules(): array
-    {
-        return $this->rules;
     }
 
     public function authenticate(Request $request): ?Authenticatable

@@ -50,20 +50,4 @@ class TokenIssueService extends ApiService
 
         return $this->tokens->issue($user);
     }
-
-    /**
-     * Validation rules for the login method selected by the request.
-     *
-     * @deprecated Input rules are owned by IssueTokenValidator; this method
-     *             is kept for backward compatibility and will be removed in
-     *             the next major version.
-     *
-     * @return array<string, mixed>
-     *
-     * @throws ApiException when the method is unsupported (400).
-     */
-    public function rulesFor(Request $request, ?string $method = null): array
-    {
-        return $this->methods->resolveFromInput($request->all(), $method)->rules();
-    }
 }

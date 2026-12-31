@@ -107,7 +107,7 @@ Route::get('/goods/{id}', ShowGoodsController::class);
 
 抛出的任何异常（含 `ApiException`、校验失败）都会被转成标准错误结构，无需在控制器里 try/catch。
 
-基类还提供了 `success()`、`fail()`、`validate()` 三个辅助方法（`validate()` 已弃用，请改用下方输入验证层）。参数接收支持：路由参数按名字注入、`Request`、容器里的服务、自动验证的 `FormRequest`、实现 `InputContract` 的输入 DTO（管道自动校验后注入），以及提供 `fromRequest(Request)` 静态方法的旧式 DTO。
+基类还提供了 `success()`、`fail()` 两个辅助方法。参数接收支持：路由参数按名字注入、`Request`、容器里的服务、自动验证的 `FormRequest`、实现 `InputContract` 的输入 DTO（管道自动校验后注入），以及提供 `fromRequest(Request)` 静态方法的旧式 DTO。
 
 ### 扩展与替换控制器基类
 
@@ -175,7 +175,7 @@ final class PlaceOrderController extends ApiController
 - **路由参数统一校验、路由优先**：管道以 `路由参数 + $request->all()` 合并为同一校验数据，同名键**路由参数覆盖请求体/查询串**（请求体无法伪造或清空路径标识，如 `{id}`）；在 `rules()` 中声明即可像普通字段一样校验并进入 DTO，未声明的路由参数仍可按参数名注入（如 `handle(string $id, PlaceOrderInput $input)`）。
 - **校验与业务规则分工**：验证层只做输入合法性（必填/类型/格式/长度），失败抛 `ValidationException`，收敛为 `code: 422` 与 `data.errors`；依赖业务状态的规则仍在 Service 抛 `ApiException`。
 - **配置错误不静默**：声明的验证器不存在或未实现 `InputValidatorContract` 时抛 `LogicException`（`code: 500`），不会回退旧路径。
-- **兼容**：`FormRequest`、未实现 `InputContract` 的 `fromRequest()` DTO 与 `validate()` 助手继续可用；`InputContract` 判断优先于 `fromRequest()`。内置验证器示例见 `Auth\Validators\{SendSmsCodeValidator, WechatQrStatusValidator, IssueTokenValidator}`（`IssueTokenValidator` 按登录方式动态取规则）。
+- **兼容**：`FormRequest` 与未实现 `InputContract` 的 `fromRequest()` DTO 继续可用；`InputContract` 判断优先于 `fromRequest()`。内置验证器示例见 `Auth\Validators\{SendSmsCodeValidator, WechatQrStatusValidator, IssueTokenValidator}`（`IssueTokenValidator` 按登录方式动态取规则）。
 
 可用 `php artisan api:service:make Order\PlaceOrder` 生成服务、输入 DTO、验证器与两份单元测试骨架。
 

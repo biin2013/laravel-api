@@ -6,7 +6,6 @@ use Biin2013\LaravelApi\Contracts\ApiControllerContract;
 use Biin2013\LaravelApi\Response\ApiResponse;
 use Biin2013\LaravelApi\Response\ResponseFactory;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -60,19 +59,5 @@ abstract class ApiController
     protected function fail(int $code, string|array|null $message = null, mixed $data = null): ApiResponse
     {
         return $this->factory()->fail($code, $message, $data);
-    }
-
-    /**
-     * Validate input inside handle(); failures become code 422 with errors data.
-     *
-     * @deprecated Declare input rules in a dedicated Validator class and type
-     *             the handle() parameter against an InputContract DTO instead;
-     *             the pipeline validates and injects it automatically.
-     *
-     * @return array<string, mixed>
-     */
-    protected function validate(Request $request, array $rules, array $messages = [], array $attributes = []): array
-    {
-        return Validator::make($request->all(), $rules, $messages, $attributes)->validate();
     }
 }
