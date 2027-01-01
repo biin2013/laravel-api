@@ -300,11 +300,12 @@ return [
     | Default administrator
     |--------------------------------------------------------------------------
     |
-    | Credentials used by `php artisan api:admin:create` to create or verify
-    | the system administrator account. Administrator status is not stored in
-    | the database: a user is an administrator when its unique `username`
-    | exactly matches `admin.username` (see the UseAdmin trait). The user model
-    | is resolved from `auth.providers.users.model`.
+    | Used by `php artisan api:admin:create` to create the system administrator
+    | account or reset its password. Administrator status is not stored in the
+    | database: a user is an administrator when its unique `username` exactly
+    | matches `admin.username` (see the UseAdmin trait). The user model is
+    | resolved from `auth.providers.users.model`. Every run of the command
+    | generates a random 8-character password and prints it to the console.
     |
     | Run the command before opening public registration so nobody else can
     | claim the administrator username first. After changing `username`, run
@@ -314,7 +315,6 @@ return [
     */
     'admin' => [
         'username' => env('API_ADMIN_USERNAME', 'admin'),
-        'password' => env('API_ADMIN_PASSWORD', '515028'),
         'name' => env('API_ADMIN_NAME', 'Administrator'),
         'email' => env('API_ADMIN_EMAIL', ''),
     ],

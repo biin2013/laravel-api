@@ -571,11 +571,10 @@ php artisan migrate
 
 ## 默认管理员
 
-系统默认管理员的账号密码由 `config/api.php` 的 `admin` 段配置，默认用户名 `admin`、密码 `515028`，均可用环境变量覆盖：
+系统默认管理员的用户名由 `config/api.php` 的 `admin` 段配置，默认 `admin`；密码不写入配置，由命令每次随机生成。配置可用环境变量覆盖：
 
 ```dotenv
 API_ADMIN_USERNAME=admin
-API_ADMIN_PASSWORD=515028
 API_ADMIN_NAME=Administrator
 API_ADMIN_EMAIL=
 ```
@@ -594,20 +593,18 @@ class User extends Authenticatable
 $user->isAdmin(); // bool
 ```
 
-创建或校验管理员账号（用户模型取自 `auth.providers.users.model`）：
+创建管理员或重置密码（用户模型取自 `auth.providers.users.model`）：
 
 ```bash
 php artisan api:admin:create
-php artisan api:admin:create --force   # 已存在但密码不匹配/已软删除时，重置密码并恢复账号
 ```
 
 命令行为：
 
-- 账号不存在：按配置创建 `username`、`name`、`email`，密码自动哈希（模型声明 `hashed` cast 时交给 cast 处理，不会双重哈希）。
-- 账号已存在且密码与配置一致：不做修改，返回成功（幂等）。
-- 账号已存在但密码与配置不一致，或账号已被软删除：默认返回失败并提示，避免同名账号被静默当作管理员；加 `--force` 后重置密码（软删除账号同时恢复）。
-- 仍在使用默认密码 `515028` 时会打印安全警告，建议通过 `API_ADMIN_PASSWORD` 覆盖后执行 `--force`。
-- 请在开放公开注册前执行该命令，避免管理员用户名被他人先注册；修改 `api.admin.username` 后需重新执行命令创建新账号，旧账号立即失去管理员身份。使用 `config:cache` 时修改 `.env` 后需刷新配置缓存。
+- 每次执行随机生成一个 8 位密码（字母与数字），并在命令行输出 `Password: xxxxxxxx`；数据库仅保存哈希，请及时保存该密码。
+- 账号不存在：按配置创建 `username`、`name`、`email` 并写入密码哈希（模型声明 `hashed` cast 时交给 cast 处理，不会双重哈希）。
+- 账号已存在：直接更新其密码（不改变其他字段）。
+- 请在开放公开注册前执行该命令，避免管理员用户名被他人先注册；修改 `api.admin.username` 后需重新执行命令创建新账号（并获取新密码），旧账号立即失去管理员身份。使用 `config:cache` 时修改 `.env` 后需刷新配置缓存。
 
 ## API 日志
 
