@@ -6,6 +6,8 @@ use Biin2013\LaravelApi\Contracts\TokenServiceInterface;
 use Biin2013\LaravelApi\Error\ApiException;
 use Biin2013\LaravelApi\Services\ApiService;
 use Biin2013\LaravelApi\Support\HttpStatus;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
 /**
@@ -48,6 +50,27 @@ class TokenIssueService extends ApiService
             );
         }
 
+        $this->recordLogin($user);
+
         return $this->tokens->issue($user);
+    }
+
+    /**
+     * Bump the login counter and stamp the last login time on Eloquent users.
+     *
+     * Runs only after successful authentication, so failed attempts are not
+     * counted, and applies to every login method because they all pass through
+     * here. Uses an atomic DB-side increment to avoid lost updates under
+     * concurrent logins; non-Eloquent Authenticatable implementations and
+     * unsaved model instances (custom providers, test stubs) are left
+     * untouched because they have no persisted row to update.
+     */
+    protected function recordLogin(Authenticatable $user): void
+    {
+        if (!$user instanceof Model || !$user->exists) {
+            return;
+        }
+
+        $user->increment('login_count', 1, ['last_login_at' => now()]);
     }
 }

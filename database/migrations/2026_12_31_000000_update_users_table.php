@@ -16,6 +16,8 @@ return new class extends Migration
             $table->dropUnique(['email']);
             $table->string('email')->default('')->change();
             $table->string('username')->unique()->after('name');
+            $table->unsignedInteger('login_count')->default(0)->after('password');
+            $table->timestamp('last_login_at')->nullable()->after('login_count');
             $table->softDeletes();
         });
     }
@@ -28,7 +30,7 @@ return new class extends Migration
 
         Schema::table('users', function (Blueprint $table) {
             $table->dropUnique(['username']);
-            $table->dropColumn('username');
+            $table->dropColumn(['username', 'login_count', 'last_login_at']);
             $table->dropSoftDeletes();
             $table->string('email')->change();
             $table->unique('email');

@@ -49,6 +49,18 @@ class UpdateUsersTableMigrationTest extends TestCase
         $this->assertTrue(Schema::hasColumn('users', 'username'));
         $this->assertTrue(Schema::hasColumn('users', 'deleted_at'));
         $this->assertTrue(Schema::hasColumns('users', ['username', 'email', 'deleted_at']));
+        $this->assertTrue(Schema::hasColumns('users', ['login_count', 'last_login_at']));
+    }
+
+    public function test_login_columns_default_to_zero_and_null(): void
+    {
+        $this->migration()->up();
+
+        DB::table('users')->insert(['username' => 'alice', 'name' => 'Alice', 'password' => 'x']);
+        $user = DB::table('users')->where('username', 'alice')->first();
+
+        $this->assertSame(0, (int) $user->login_count);
+        $this->assertNull($user->last_login_at);
     }
 
     public function test_email_defaults_to_empty_string_and_is_not_unique(): void
@@ -81,6 +93,8 @@ class UpdateUsersTableMigrationTest extends TestCase
 
         $this->assertFalse(Schema::hasColumn('users', 'username'));
         $this->assertFalse(Schema::hasColumn('users', 'deleted_at'));
+        $this->assertFalse(Schema::hasColumn('users', 'login_count'));
+        $this->assertFalse(Schema::hasColumn('users', 'last_login_at'));
 
         DB::table('users')->insert(['name' => 'Alice', 'email' => 'a@example.com', 'password' => 'x']);
 
