@@ -21,6 +21,7 @@ use Biin2013\LaravelApi\Concretes\QueuedApiLogger;
 use Biin2013\LaravelApi\Concretes\SanctumTokenService;
 use Biin2013\LaravelApi\Concretes\SyncApiLogger;
 use Biin2013\LaravelApi\Console\ClearCacheCommand;
+use Biin2013\LaravelApi\Console\CreateAdminCommand;
 use Biin2013\LaravelApi\Console\ExportErrorCodesCommand;
 use Biin2013\LaravelApi\Console\GenerateErrorCodesCommand;
 use Biin2013\LaravelApi\Console\ImportDataCommand;
@@ -175,6 +176,7 @@ class ApiServiceProvider extends ServiceProvider
                 GenerateErrorCodesCommand::class,
                 ImportDataCommand::class,
                 ClearCacheCommand::class,
+                CreateAdminCommand::class,
             ]);
         }
 

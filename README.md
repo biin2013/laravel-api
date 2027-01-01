@@ -569,6 +569,46 @@ php artisan migrate
 
 保护路由用 `auth:sanctum` 中间件。未认证（中间件拦截或控制器判空）统一返回 `code: 401`（消息 `Unauthenticated`，HTTP 状态仍为 200）。**任何 API 路由（`api` 中间件组、`auth:sanctum`、或 `Accept: application/json`）在缺少/无效 token 时都不会跳转到 `login` 页面**——客户端无需发送 `Accept: application/json` 也能拿到标准 401 信封。`api` 组会在认证前由 `auth.force_json`（默认开启）标记为 JSON 请求，因此即使宿主配置了 `redirectGuestsTo('login')` 却没有 `login` 路由，也不会因解析跳转而抛出 500。不在上述范围内的自定义 API 路径可用 `auth.api_paths` 声明。替换 token 签发实现只需重新绑定 `TokenServiceInterface`。
 
+## 默认管理员
+
+系统默认管理员的账号密码由 `config/api.php` 的 `admin` 段配置，默认用户名 `admin`、密码 `515028`，均可用环境变量覆盖：
+
+```dotenv
+API_ADMIN_USERNAME=admin
+API_ADMIN_PASSWORD=515028
+API_ADMIN_NAME=Administrator
+API_ADMIN_EMAIL=
+```
+
+管理员身份不落库，由配置中的用户名派生：`users` 表的 `username` 唯一，用户名与 `api.admin.username` 精确相等（区分大小写）的用户即为管理员。在宿主 `User` 模型引入 `Biin2013\LaravelApi\Concerns\UseAdmin` trait 后即可使用 `isAdmin()`：
+
+```php
+use Biin2013\LaravelApi\Concerns\UseAdmin;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens, UseAdmin;
+}
+
+$user->isAdmin(); // bool
+```
+
+创建或校验管理员账号（用户模型取自 `auth.providers.users.model`）：
+
+```bash
+php artisan api:admin:create
+php artisan api:admin:create --force   # 已存在但密码不匹配/已软删除时，重置密码并恢复账号
+```
+
+命令行为：
+
+- 账号不存在：按配置创建 `username`、`name`、`email`，密码自动哈希（模型声明 `hashed` cast 时交给 cast 处理，不会双重哈希）。
+- 账号已存在且密码与配置一致：不做修改，返回成功（幂等）。
+- 账号已存在但密码与配置不一致，或账号已被软删除：默认返回失败并提示，避免同名账号被静默当作管理员；加 `--force` 后重置密码（软删除账号同时恢复）。
+- 仍在使用默认密码 `515028` 时会打印安全警告，建议通过 `API_ADMIN_PASSWORD` 覆盖后执行 `--force`。
+- 请在开放公开注册前执行该命令，避免管理员用户名被他人先注册；修改 `api.admin.username` 后需重新执行命令创建新账号，旧账号立即失去管理员身份。使用 `config:cache` 时修改 `.env` 后需刷新配置缓存。
+
 ## API 日志
 
 `api.log` 中间件已自动加入 `api` 中间件组，记录 trace-id、method、path、ip、用户、脱敏后的请求体、业务 code、HTTP 状态、耗时与异常摘要。敏感字段、采样率、排除路径均在 `config/api.php` 的 `log` 段配置。
