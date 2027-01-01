@@ -2,6 +2,7 @@
 
 use Biin2013\LaravelApi\Response\ApiResponse;
 use Biin2013\LaravelApi\Response\ResponseFactory;
+use Illuminate\Database\Eloquent\Model;
 
 if (!function_exists('api_envelope')) {
     /**
@@ -50,5 +51,32 @@ if (!function_exists('api_error')) {
     function api_error(int $code, string|array|null $message = null, mixed $data = null): Illuminate\Http\Response
     {
         return app(ResponseFactory::class)->error($code, $message, $data);
+    }
+}
+
+if (!function_exists('api_date_to_string')) {
+    /**
+     * Format a date attribute of the given model using that model's own date
+     * format, so output DTOs never hardcode a format string.
+     *
+     * @throws InvalidArgumentException When the attribute is not a date value.
+     */
+    function api_date_to_string(Model $model, string $attribute): ?string
+    {
+        $value = $model->getAttribute($attribute);
+
+        if ($value === null) {
+            return null;
+        }
+
+        if (!$value instanceof DateTimeInterface) {
+            throw new InvalidArgumentException(sprintf(
+                'Attribute [%s] on model [%s] is not a date.',
+                $attribute,
+                $model::class,
+            ));
+        }
+
+        return $value->format($model->getDateFormat());
     }
 }

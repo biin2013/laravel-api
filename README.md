@@ -60,7 +60,7 @@ return Resp::error(10001);
 return Resp::fail(10001, '订单不存在');   // 临时覆盖消息
 ```
 
-辅助函数：`api_ok()`、`api_error()`、`api_success()`、`api_fail()`、`api_envelope()`。
+辅助函数：`api_ok()`、`api_error()`、`api_success()`、`api_fail()`、`api_envelope()`、`api_date_to_string($model, $attribute)`（按模型 `getDateFormat()` 格式化日期字段，空值返回 `null`，非日期字段抛 `InvalidArgumentException`，供 Output DTO 复用）。
 
 字段与成功码在 `config/api.php` 的 `envelope` 中可配置。切换 XML 只需设置：
 
