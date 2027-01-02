@@ -81,7 +81,7 @@ class ImportDataCommandTest extends TestCase
      */
     private function runCommand(array $options = []): \Illuminate\Testing\PendingCommand
     {
-        return $this->artisan('api:data:import', array_merge(['file' => $this->dataFile], $options));
+        return $this->artisan('api:import-data', array_merge(['file' => $this->dataFile], $options));
     }
 
     public function test_inserts_and_updates_by_unique_field(): void

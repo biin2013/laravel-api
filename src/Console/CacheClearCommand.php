@@ -8,9 +8,9 @@ use Illuminate\Console\Command;
 /**
  * Clears the cache of a single BaseCache subclass.
  *
- * - `php artisan api:cache:clear App\Caches\UnitCache` flushes every key
+ * - `php artisan api:cache-clear App\Caches\UnitCache` flushes every key
  *   declared in that class's `CACHE_KEYS` constant (via `flush()`).
- * - `php artisan api:cache:clear App\Caches\UnitCache --key=all_units`
+ * - `php artisan api:cache-clear App\Caches\UnitCache --key=all_units`
  *   forgets just that one key (via `forget()`).
  *
  * The key name passed to `--key` is the semantic name as declared in
@@ -18,9 +18,9 @@ use Illuminate\Console\Command;
  * `api.cache.enabled` master switch is ignored on purpose: clearing must
  * still work when caching has been turned off (e.g. to remove leftover keys).
  */
-class ClearCacheCommand extends Command
+class CacheClearCommand extends Command
 {
-    protected $signature = 'api:cache:clear
+    protected $signature = 'api:cache-clear
                             {class : Fully qualified name of the BaseCache subclass to clear}
                             {--key= : Clear a single cache key instead of the whole class}';
 

@@ -22,7 +22,7 @@ use Throwable;
  */
 class ImportDataCommand extends Command
 {
-    protected $signature = 'api:data:import
+    protected $signature = 'api:import-data
                             {file : PHP file returning ["config" => ..., "data" => ...]}
                             {--delete-missing : Delete existing rows not matched by this import}
                             {--no-delete-missing : Keep existing rows not matched by this import}

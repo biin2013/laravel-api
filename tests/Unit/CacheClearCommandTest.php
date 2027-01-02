@@ -6,7 +6,7 @@ use Biin2013\LaravelApi\Support\BaseCache;
 use Biin2013\LaravelApi\Tests\TestCase;
 use Illuminate\Support\Facades\Cache;
 
-class ClearCacheCommandTest extends TestCase
+class CacheClearCommandTest extends TestCase
 {
     protected function setUp(): void
     {
@@ -22,7 +22,7 @@ class ClearCacheCommandTest extends TestCase
         (new ClearableCacheStub())->put('all_units', ['a']);
         (new ClearableCacheStub())->put('active_units', ['b']);
 
-        $this->artisan('api:cache:clear', ['class' => ClearableCacheStub::class])
+        $this->artisan('api:cache-clear', ['class' => ClearableCacheStub::class])
             ->expectsOutputToContain('Cleared [Biin2013\LaravelApi\Tests\Unit\ClearableCacheStub]: 2 key(s).')
             ->assertSuccessful();
 
@@ -35,7 +35,7 @@ class ClearCacheCommandTest extends TestCase
         (new ClearableCacheStub())->put('all_units', ['a']);
         (new ClearableCacheStub())->put('active_units', ['b']);
 
-        $this->artisan('api:cache:clear', [
+        $this->artisan('api:cache-clear', [
             'class' => ClearableCacheStub::class,
             '--key' => 'all_units',
         ])
@@ -48,7 +48,7 @@ class ClearCacheCommandTest extends TestCase
 
     public function test_rejects_a_key_not_declared_in_cache_keys(): void
     {
-        $this->artisan('api:cache:clear', [
+        $this->artisan('api:cache-clear', [
             'class' => ClearableCacheStub::class,
             '--key' => 'undeclared_key',
         ])
@@ -58,14 +58,14 @@ class ClearCacheCommandTest extends TestCase
 
     public function test_rejects_a_non_existent_class(): void
     {
-        $this->artisan('api:cache:clear', ['class' => 'App\\Does\\Not\\Exist'])
+        $this->artisan('api:cache-clear', ['class' => 'App\\Does\\Not\\Exist'])
             ->expectsOutputToContain('does not exist')
             ->assertFailed();
     }
 
     public function test_rejects_a_class_that_is_not_a_base_cache(): void
     {
-        $this->artisan('api:cache:clear', ['class' => \stdClass::class])
+        $this->artisan('api:cache-clear', ['class' => \stdClass::class])
             ->expectsOutputToContain('is not a')
             ->assertFailed();
     }
@@ -77,7 +77,7 @@ class ClearCacheCommandTest extends TestCase
         (new ClearableCacheStub())->put('all_units', ['a']);
 
         config(['api.cache.enabled' => false]);
-        $this->artisan('api:cache:clear', ['class' => ClearableCacheStub::class])
+        $this->artisan('api:cache-clear', ['class' => ClearableCacheStub::class])
             ->expectsOutputToContain('Cleared [Biin2013\LaravelApi\Tests\Unit\ClearableCacheStub]: 1 key(s).')
             ->assertSuccessful();
 

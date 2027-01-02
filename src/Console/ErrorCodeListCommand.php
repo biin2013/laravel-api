@@ -5,9 +5,9 @@ namespace Biin2013\LaravelApi\Console;
 use Biin2013\LaravelApi\Error\ErrorCodeRegistry;
 use Illuminate\Console\Command;
 
-class ExportErrorCodesCommand extends Command
+class ErrorCodeListCommand extends Command
 {
-    protected $signature = 'api:error-codes {--format=table : Output format: table, json, md}';
+    protected $signature = 'api:error-code-list {--format=table : Output format: table, json, md}';
 
     protected $description = 'Export all registered error codes and their messages';
 

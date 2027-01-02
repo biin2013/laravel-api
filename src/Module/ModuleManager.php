@@ -141,7 +141,7 @@ class ModuleManager
      * Constant names become snake_case translation keys under $messagePrefix,
      * e.g. ORDER_NOT_FOUND => "order::errors.order_not_found". All constants
      * are validated before any is written, so a failure leaves the registry
-     * unchanged. The interface FQCN is recorded for `api:error-codes:generate`.
+     * unchanged. The interface FQCN is recorded for `api:error-code-generate`.
      *
      * @param class-string $constantsInterface
      */

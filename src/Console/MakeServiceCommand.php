@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  */
 class MakeServiceCommand extends Command
 {
-    protected $signature = 'api:service:make
+    protected $signature = 'api:make-service
                             {name : Service name, e.g. Order\\PlaceOrder or PlaceOrder}
                             {--force : Overwrite existing files}';
 

@@ -29,12 +29,12 @@ class MakeModuleCommandTest extends TestCase
     {
         $this->expectException(\Symfony\Component\Console\Exception\RuntimeException::class);
 
-        $this->artisan('api:module:make', ['name' => 'Order']);
+        $this->artisan('api:make-module', ['name' => 'Order']);
     }
 
     public function test_count_defaults_to_1000_codes(): void
     {
-        $this->artisan('api:module:make', ['name' => 'Order', 'start' => '10000'])
+        $this->artisan('api:make-module', ['name' => 'Order', 'start' => '10000'])
             ->expectsOutputToContain('Error-code segment: [10000, 10999]')
             ->assertSuccessful();
 
@@ -60,7 +60,7 @@ class MakeModuleCommandTest extends TestCase
 
     public function test_explicit_count_is_used(): void
     {
-        $this->artisan('api:module:make', ['name' => 'Order', 'start' => '20000', 'count' => '500'])
+        $this->artisan('api:make-module', ['name' => 'Order', 'start' => '20000', 'count' => '500'])
             ->expectsOutputToContain('Error-code segment: [20000, 20499]')
             ->assertSuccessful();
 
@@ -73,19 +73,19 @@ class MakeModuleCommandTest extends TestCase
     {
         $dir = $this->tmp . '/laravel-api-module-order';
 
-        $this->artisan('api:module:make', ['name' => 'Order', 'start' => '999'])
+        $this->artisan('api:make-module', ['name' => 'Order', 'start' => '999'])
             ->expectsOutputToContain('start code must be 1000 or above')
             ->assertFailed();
 
         $this->assertDirectoryDoesNotExist($dir);
 
-        $this->artisan('api:module:make', ['name' => 'Order', 'start' => '10000', 'count' => '0'])
+        $this->artisan('api:make-module', ['name' => 'Order', 'start' => '10000', 'count' => '0'])
             ->expectsOutputToContain('count of error codes must be 1 or above')
             ->assertFailed();
 
         $this->assertDirectoryDoesNotExist($dir);
 
-        $this->artisan('api:module:make', ['name' => 'Order', 'start' => 'abc'])
+        $this->artisan('api:make-module', ['name' => 'Order', 'start' => 'abc'])
             ->expectsOutputToContain('must be a non-negative integer')
             ->assertFailed();
 

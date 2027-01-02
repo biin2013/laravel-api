@@ -20,10 +20,10 @@ use Biin2013\LaravelApi\Concretes\NullWechatQrProvider;
 use Biin2013\LaravelApi\Concretes\QueuedApiLogger;
 use Biin2013\LaravelApi\Concretes\SanctumTokenService;
 use Biin2013\LaravelApi\Concretes\SyncApiLogger;
-use Biin2013\LaravelApi\Console\ClearCacheCommand;
-use Biin2013\LaravelApi\Console\CreateAdminCommand;
-use Biin2013\LaravelApi\Console\ExportErrorCodesCommand;
-use Biin2013\LaravelApi\Console\GenerateErrorCodesCommand;
+use Biin2013\LaravelApi\Console\CacheClearCommand;
+use Biin2013\LaravelApi\Console\UserAdminCommand;
+use Biin2013\LaravelApi\Console\ErrorCodeListCommand;
+use Biin2013\LaravelApi\Console\ErrorCodeGenerateCommand;
 use Biin2013\LaravelApi\Console\ImportDataCommand;
 use Biin2013\LaravelApi\Console\MakeModuleCommand;
 use Biin2013\LaravelApi\Console\MakeServiceCommand;
@@ -172,11 +172,11 @@ class ApiServiceProvider extends ServiceProvider
             $this->commands([
                 MakeModuleCommand::class,
                 MakeServiceCommand::class,
-                ExportErrorCodesCommand::class,
-                GenerateErrorCodesCommand::class,
+                ErrorCodeListCommand::class,
+                ErrorCodeGenerateCommand::class,
                 ImportDataCommand::class,
-                ClearCacheCommand::class,
-                CreateAdminCommand::class,
+                CacheClearCommand::class,
+                UserAdminCommand::class,
             ]);
         }
 

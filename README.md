@@ -177,7 +177,7 @@ final class PlaceOrderController extends ApiController
 - **配置错误不静默**：声明的验证器不存在或未实现 `InputValidatorContract` 时抛 `LogicException`（`code: 500`），不会回退旧路径。
 - **兼容**：`FormRequest` 与未实现 `InputContract` 的 `fromRequest()` DTO 继续可用；`InputContract` 判断优先于 `fromRequest()`。内置验证器示例见 `Auth\Validators\{SendSmsCodeValidator, WechatQrStatusValidator, IssueTokenValidator}`（`IssueTokenValidator` 按登录方式动态取规则）。
 
-可用 `php artisan api:service:make Order\PlaceOrder` 生成服务、输入 DTO、验证器与两份单元测试骨架。
+可用 `php artisan api:make-service Order\PlaceOrder` 生成服务、输入 DTO、验证器与两份单元测试骨架。
 
 ## 业务服务基类
 
@@ -212,7 +212,7 @@ ApiService::macro('findOrFail', function (string $model, mixed $id): mixed {
 });
 ```
 
-可用 `php artisan api:service:make Order\PlaceOrder` 生成服务、输入 DTO、验证器与单元测试骨架（见「输入验证层」）。
+可用 `php artisan api:make-service Order\PlaceOrder` 生成服务、输入 DTO、验证器与单元测试骨架（见「输入验证层」）。
 
 ## 模型基类
 
@@ -339,7 +339,7 @@ Resp::fail(403);                       // message: Forbidden
 - `zh-CN` 与 `zh_CN` 可互通；当前语言缺少译文时走 Laravel 的 fallback locale。
 - 校验失败（422）的 `data.errors` 由 Laravel 验证器按当前语言生成，本包不做二次翻译。
 - 如需关闭翻译解析（返回原始定义），设置 `config('api.localization.enabled')` 为 `false` 或 `API_LOCALIZATION_ENABLED=false`。
-- `php artisan api:error-codes` 导出的文案同样按当前 locale 解析。
+- `php artisan api:error-code-list` 导出的文案同样按当前 locale 解析。
 - 已在 `exception_map` 中映射的异常（如 401/403/404）即使 `APP_DEBUG=true` 也使用本地化文案，不会返回 Laravel 的英文异常原文；只有未映射的异常在 debug 模式才暴露原文。
 - 改了 `.env` 的 `APP_LOCALE` 后若启用了配置缓存，需执行 `php artisan config:clear`。若之前发布过 `api-config`，请把其中 `errors` 的旧英文字符串改成 `api::errors.*` 翻译键。
 
@@ -356,9 +356,9 @@ throw ApiException::of(10001, message: '订单不存在');           // 仅覆�
 导出全部错误码：
 
 ```bash
-php artisan api:error-codes            # 表格
-php artisan api:error-codes --format=md
-php artisan api:error-codes --format=json
+php artisan api:error-code-list            # 表格
+php artisan api:error-code-list --format=md
+php artisan api:error-code-list --format=json
 ```
 
 所有异常（业务异常、校验失败、认证失败、未知异常）都会被统一 Handler 收敛为标准结构，无需在 Controller 里手动 try/catch。
@@ -593,17 +593,19 @@ class User extends Authenticatable
 $user->isAdmin(); // bool
 ```
 
-创建管理员或重置密码（用户模型取自 `auth.providers.users.model`）：
+创建管理员或更新已有账号密码（用户模型取自 `auth.providers.users.model`）：
 
 ```bash
-php artisan api:admin:create
+php artisan api:user-admin            # 账号不存在时创建；已存在则报错
+php artisan api:user-admin -p         # 更新已存在账号的密码
 ```
 
 命令行为：
 
-- 每次执行随机生成一个 8 位密码（字母与数字），并在命令行输出 `Password: xxxxxxxx`；数据库仅保存哈希，请及时保存该密码。
-- 账号不存在：按配置创建 `username`、`name`、`email` 并写入密码哈希（模型声明 `hashed` cast 时交给 cast 处理，不会双重哈希）。
-- 账号已存在：直接更新其密码（不改变其他字段）。
+- 账号不存在：按配置创建 `username`、`name`、`email`，并写入随机生成的 8 位密码（字母与数字）哈希；命令行输出 `Password: xxxxxxxx`，数据库仅保存哈希。
+- 账号已存在且未传 `-p`：报错 `User [admin] already exists. Use -p to update its password.` 并返回失败；若账号已被软删除，报错 `User [admin] already exists but has been deleted. ...`。
+- 传入 `-p`（`--update-password`）：仅更新已存在账号的密码，不改动其他字段；若账号已被软删除，仍会更新密码并提示 `Password updated successfully, but the user [admin] has been deleted.`。
+- 模型声明 `hashed` cast 时交由 cast 处理密码，不会双重哈希。
 - 请在开放公开注册前执行该命令，避免管理员用户名被他人先注册；修改 `api.admin.username` 后需重新执行命令创建新账号（并获取新密码），旧账号立即失去管理员身份。使用 `config:cache` 时修改 `.env` 后需刷新配置缓存。
 
 ## API 日志
@@ -713,11 +715,11 @@ $cache->flush();               // 清除该类全部 KEY
 
 ### 命令行清除缓存
 
-`php artisan api:cache:clear` 用于清除指定缓存类的缓存：
+`php artisan api:cache-clear` 用于清除指定缓存类的缓存：
 
 ```bash
-php artisan api:cache:clear 'App\Caches\UnitCache'                  # 清除该类全部 KEY（flush）
-php artisan api:cache:clear 'App\Caches\UnitCache' --key=all_units  # 只清除单个 KEY（forget）
+php artisan api:cache-clear 'App\Caches\UnitCache'                  # 清除该类全部 KEY（flush）
+php artisan api:cache-clear 'App\Caches\UnitCache' --key=all_units  # 只清除单个 KEY（forget）
 ```
 
 - `class` 为必填参数，必须是某个 `BaseCache` 子类的完整类名。
@@ -729,8 +731,8 @@ php artisan api:cache:clear 'App\Caches\UnitCache' --key=all_units  # 只清除�
 每个业务是一个独立 Composer 包，通过自身的自动发现 Provider 向 `ModuleManager` 注册。生成骨架：
 
 ```bash
-php artisan api:module:make Order 10000          # 默认 count=1000：码段 10000–10999
-php artisan api:module:make Order 10000 500      # 显式指定码段数量：码段 10000–10499
+php artisan api:make-module Order 10000          # 默认 count=1000：码段 10000–10999
+php artisan api:make-module Order 10000 500      # 显式指定码段数量：码段 10000–10499
 ```
 
 `start` 为必填参数，表示模块错误码的起始编号，必须不低于 `config('api.php')` 中 `error_segments.module_start`（默认 1000）；`count` 可选，表示码段包含的错误码数量，默认为 1000，必须为正整数。命令据此写入模块的 `codeRange()`，结束编号为 `start + count - 1`。
@@ -750,7 +752,7 @@ $manager->registerCode($this->name(), 10001, 'order::errors.not_found');
 
 ## 数据导入命令
 
-`php artisan api:data:import {file}` 从单个结构化 PHP 文件导入数据到数据库表：所有配置写在文件的 `config` 键、数据写在 `data` 键；按唯一字段判定插入或更新，支持树形结构、派生字段、删除未命中数据以及不可变字段保护。
+`php artisan api:import-data {file}` 从单个结构化 PHP 文件导入数据到数据库表：所有配置写在文件的 `config` 键、数据写在 `data` 键；按唯一字段判定插入或更新，支持树形结构、派生字段、删除未命中数据以及不可变字段保护。
 
 ### 快速开始
 
@@ -780,8 +782,8 @@ return [
 ```
 
 ```bash
-php artisan api:data:import database/data/categories.php
-php artisan api:data:import database/data/categories.php --dry-run -v
+php artisan api:import-data database/data/categories.php
+php artisan api:import-data database/data/categories.php --dry-run -v
 ```
 
 输出：`Import complete: 2 inserted, 0 updated, 0 deleted.`；追加 `-v` 可查看逐行明细。

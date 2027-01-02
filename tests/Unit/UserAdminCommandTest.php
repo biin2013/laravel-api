@@ -5,12 +5,13 @@ namespace Biin2013\LaravelApi\Tests\Unit;
 use Biin2013\LaravelApi\Concerns\UseAdmin;
 use Biin2013\LaravelApi\Tests\TestCase;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 
-class CreateAdminCommandTest extends TestCase
+class UserAdminCommandTest extends TestCase
 {
     protected function defineEnvironment($app): void
     {
@@ -36,17 +37,19 @@ class CreateAdminCommandTest extends TestCase
             $table->string('password');
             $table->rememberToken();
             $table->timestamps();
+            $table->softDeletes();
         });
 
-        config(['auth.providers.users.model' => AdminCommandTestUser::class]);
+        config(['auth.providers.users.model' => UserAdminCommandTestUser::class]);
     }
 
     /**
+     * @param  array<string, mixed>  $parameters
      * @return array{code: int, output: string, password: string}
      */
-    private function runCommand(): array
+    private function runCommand(array $parameters = []): array
     {
-        $code = Artisan::call('api:admin:create');
+        $code = Artisan::call('api:user-admin', $parameters);
         $output = Artisan::output();
 
         preg_match('/Password:\s*(\S+)/', $output, $matches);
@@ -83,7 +86,7 @@ class CreateAdminCommandTest extends TestCase
         $this->assertStringContainsString('Administrator [root] created.', $result['output']);
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{8}$/', $result['password']);
 
-        $user = AdminCommandTestUser::query()->where('username', 'root')->first();
+        $user = UserAdminCommandTestUser::query()->where('username', 'root')->first();
         $this->assertNotNull($user);
         $this->assertSame('Root User', $user->getAttribute('name'));
         $this->assertSame('root@example.com', $user->getAttribute('email'));
@@ -99,33 +102,16 @@ class CreateAdminCommandTest extends TestCase
         $this->assertStringContainsString('Administrator [admin] created.', $result['output']);
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{8}$/', $result['password']);
 
-        $user = AdminCommandTestUser::query()->where('username', 'admin')->first();
+        $user = UserAdminCommandTestUser::query()->where('username', 'admin')->first();
         $this->assertNotNull($user);
         $this->assertSame('Administrator', $user->getAttribute('name'));
         $this->assertTrue(Hash::check($result['password'], (string) $user->getAttribute('password')));
         $this->assertTrue($user->isAdmin());
     }
 
-    public function test_existing_admin_gets_a_new_password_on_every_run(): void
+    public function test_existing_user_fails_without_update_option(): void
     {
-        $first = $this->runCommand();
-        $second = $this->runCommand();
-
-        $this->assertSame(0, $first['code']);
-        $this->assertSame(0, $second['code']);
-        $this->assertStringContainsString('Password updated for administrator [admin].', $second['output']);
-        $this->assertNotSame($first['password'], $second['password']);
-
-        $this->assertSame(1, AdminCommandTestUser::query()->where('username', 'admin')->count());
-
-        $user = AdminCommandTestUser::query()->where('username', 'admin')->firstOrFail();
-        $this->assertFalse(Hash::check($first['password'], (string) $user->getAttribute('password')));
-        $this->assertTrue(Hash::check($second['password'], (string) $user->getAttribute('password')));
-    }
-
-    public function test_existing_user_password_is_overwritten_directly(): void
-    {
-        AdminCommandTestUser::query()->create([
+        UserAdminCommandTestUser::query()->create([
             'username' => 'admin',
             'name' => 'Someone',
             'password' => Hash::make('old-password'),
@@ -133,26 +119,100 @@ class CreateAdminCommandTest extends TestCase
 
         $result = $this->runCommand();
 
+        $this->assertSame(1, $result['code']);
+        $this->assertStringContainsString('User [admin] already exists. Use -p to update its password.', $result['output']);
+        $this->assertSame('', $result['password']);
+        $this->assertStringNotContainsString('Password:', $result['output']);
+
+        $user = UserAdminCommandTestUser::query()->where('username', 'admin')->firstOrFail();
+        $this->assertTrue(Hash::check('old-password', (string) $user->getAttribute('password')));
+    }
+
+    public function test_soft_deleted_user_fails_without_update_option(): void
+    {
+        config(['auth.providers.users.model' => SoftDeletingUserAdminCommandTestUser::class]);
+
+        $user = SoftDeletingUserAdminCommandTestUser::query()->create([
+            'username' => 'admin',
+            'name' => 'Someone',
+            'password' => Hash::make('old-password'),
+        ]);
+        $user->delete();
+
+        $result = $this->runCommand();
+
+        $this->assertSame(1, $result['code']);
+        $this->assertStringContainsString('User [admin] already exists but has been deleted.', $result['output']);
+        $this->assertStringNotContainsString('Password:', $result['output']);
+    }
+
+    public function test_update_option_replaces_password_of_existing_user(): void
+    {
+        UserAdminCommandTestUser::query()->create([
+            'username' => 'admin',
+            'name' => 'Someone',
+            'password' => Hash::make('old-password'),
+        ]);
+
+        $result = $this->runCommand(['-p' => true]);
+
         $this->assertSame(0, $result['code']);
         $this->assertStringContainsString('Password updated for administrator [admin].', $result['output']);
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{8}$/', $result['password']);
 
-        $user = AdminCommandTestUser::query()->where('username', 'admin')->firstOrFail();
+        $user = UserAdminCommandTestUser::query()->where('username', 'admin')->firstOrFail();
         $this->assertFalse(Hash::check('old-password', (string) $user->getAttribute('password')));
         $this->assertTrue(Hash::check($result['password'], (string) $user->getAttribute('password')));
         $this->assertSame('Someone', $user->getAttribute('name'));
     }
 
+    public function test_update_option_on_soft_deleted_user_updates_password_and_warns(): void
+    {
+        config(['auth.providers.users.model' => SoftDeletingUserAdminCommandTestUser::class]);
+
+        $user = SoftDeletingUserAdminCommandTestUser::query()->create([
+            'username' => 'admin',
+            'name' => 'Someone',
+            'password' => Hash::make('old-password'),
+        ]);
+        $user->delete();
+
+        $result = $this->runCommand(['-p' => true]);
+
+        $this->assertSame(0, $result['code']);
+        $this->assertStringContainsString(
+            'Password updated successfully, but the user [admin] has been deleted.',
+            $result['output']
+        );
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{8}$/', $result['password']);
+
+        $user = SoftDeletingUserAdminCommandTestUser::withTrashed()
+            ->where('username', 'admin')
+            ->firstOrFail();
+        $this->assertTrue($user->trashed());
+        $this->assertTrue(Hash::check($result['password'], (string) $user->getAttribute('password')));
+    }
+
+    public function test_update_option_fails_when_user_does_not_exist(): void
+    {
+        $result = $this->runCommand(['-p' => true]);
+
+        $this->assertSame(1, $result['code']);
+        $this->assertStringContainsString('User [admin] does not exist.', $result['output']);
+        $this->assertStringNotContainsString('Password:', $result['output']);
+        $this->assertSame(0, UserAdminCommandTestUser::query()->count());
+    }
+
     public function test_hashed_cast_model_does_not_double_hash_the_password(): void
     {
-        config(['auth.providers.users.model' => HashedCastAdminCommandTestUser::class]);
+        config(['auth.providers.users.model' => HashedCastUserAdminCommandTestUser::class]);
 
         $result = $this->runCommand();
 
         $this->assertSame(0, $result['code']);
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{8}$/', $result['password']);
 
-        $user = HashedCastAdminCommandTestUser::query()->where('username', 'admin')->firstOrFail();
+        $user = HashedCastUserAdminCommandTestUser::query()->where('username', 'admin')->firstOrFail();
         $raw = (string) $user->getRawOriginal('password');
         $this->assertTrue(Hash::check($result['password'], $raw));
     }
@@ -161,7 +221,7 @@ class CreateAdminCommandTest extends TestCase
     {
         config(['api.admin.username' => '   ']);
 
-        $this->artisan('api:admin:create')
+        $this->artisan('api:user-admin')
             ->expectsOutputToContain('Admin username is not configured')
             ->assertFailed();
     }
@@ -170,7 +230,7 @@ class CreateAdminCommandTest extends TestCase
     {
         config(['auth.providers.users.model' => '']);
 
-        $this->artisan('api:admin:create')
+        $this->artisan('api:user-admin')
             ->expectsOutputToContain('is not configured or is not an Eloquent model')
             ->assertFailed();
     }
@@ -179,13 +239,13 @@ class CreateAdminCommandTest extends TestCase
     {
         config(['auth.providers.users.model' => \stdClass::class]);
 
-        $this->artisan('api:admin:create')
+        $this->artisan('api:user-admin')
             ->expectsOutputToContain('is not configured or is not an Eloquent model')
             ->assertFailed();
     }
 }
 
-class AdminCommandTestUser extends Model
+class UserAdminCommandTestUser extends Model
 {
     use UseAdmin;
 
@@ -194,7 +254,17 @@ class AdminCommandTestUser extends Model
     protected $guarded = [];
 }
 
-class HashedCastAdminCommandTestUser extends Model
+class SoftDeletingUserAdminCommandTestUser extends Model
+{
+    use SoftDeletes;
+    use UseAdmin;
+
+    protected $table = 'users';
+
+    protected $guarded = [];
+}
+
+class HashedCastUserAdminCommandTestUser extends Model
 {
     use UseAdmin;
 

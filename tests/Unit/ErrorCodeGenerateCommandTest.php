@@ -7,7 +7,7 @@ use Biin2013\LaravelApi\Module\ModuleManager;
 use Biin2013\LaravelApi\Tests\TestCase;
 use Illuminate\Filesystem\Filesystem;
 
-class GenerateErrorCodesCommandTest extends TestCase
+class ErrorCodeGenerateCommandTest extends TestCase
 {
     protected string $tmp;
 
@@ -57,7 +57,7 @@ class GenerateErrorCodesCommandTest extends TestCase
             }
         );
 
-        $this->artisan('api:error-codes:generate', ['--class' => 'App\\Support\\GeneratedOne'])
+        $this->artisan('api:error-code-generate', ['--class' => 'App\\Support\\GeneratedOne'])
             ->expectsOutputToContain('Generated [App\Support\GeneratedOne]')
             ->assertSuccessful();
 
@@ -79,24 +79,24 @@ class GenerateErrorCodesCommandTest extends TestCase
     {
         $path = $this->tmp . '/app/app/Support/ErrorCode.php';
 
-        $this->artisan('api:error-codes:generate')
+        $this->artisan('api:error-code-generate')
             ->expectsOutputToContain('Generated [App\Support\ErrorCode]')
             ->assertSuccessful();
 
         $original = (string) file_get_contents($path);
 
-        $this->artisan('api:error-codes:generate')
+        $this->artisan('api:error-code-generate')
             ->expectsOutputToContain('already up to date')
             ->assertSuccessful();
         $this->assertSame($original, file_get_contents($path));
 
         (new Filesystem())->put($path, "<?php\n// manual edit\n");
 
-        $this->artisan('api:error-codes:generate')
+        $this->artisan('api:error-code-generate')
             ->expectsOutputToContain('Use --force to overwrite')
             ->assertFailed();
 
-        $this->artisan('api:error-codes:generate', ['--force' => true])
+        $this->artisan('api:error-code-generate', ['--force' => true])
             ->expectsOutputToContain('Generated [App\Support\ErrorCode]')
             ->assertSuccessful();
         $this->assertSame($original, file_get_contents($path));
@@ -104,7 +104,7 @@ class GenerateErrorCodesCommandTest extends TestCase
 
     public function test_custom_class_and_path_options_are_used(): void
     {
-        $this->artisan('api:error-codes:generate', [
+        $this->artisan('api:error-code-generate', [
             '--class' => 'App\\Enums\\MyCodes',
             '--path' => 'src/Enums/MyCodes.php',
         ])->assertSuccessful();
@@ -119,7 +119,7 @@ class GenerateErrorCodesCommandTest extends TestCase
     {
         $this->app['config']->set('api.error_code_constants', [FakeExtraErrorCode::class]);
 
-        $this->artisan('api:error-codes:generate', ['--class' => 'App\\Support\\GeneratedWithConfig'])
+        $this->artisan('api:error-code-generate', ['--class' => 'App\\Support\\GeneratedWithConfig'])
             ->assertSuccessful();
 
         $this->assertStringContainsString(
@@ -132,7 +132,7 @@ class GenerateErrorCodesCommandTest extends TestCase
     {
         $this->app['config']->set('api.error_code_constants', [FakeCollisionErrorCode::class]);
 
-        $this->artisan('api:error-codes:generate')
+        $this->artisan('api:error-code-generate')
             ->expectsOutputToContain('Constant [BAD_REQUEST] conflicts across interfaces')
             ->assertFailed();
 
@@ -143,13 +143,13 @@ class GenerateErrorCodesCommandTest extends TestCase
     {
         $this->app['config']->set('api.error_code_constants', ['Non\\Existent\\Interface']);
 
-        $this->artisan('api:error-codes:generate')
+        $this->artisan('api:error-code-generate')
             ->expectsOutputToContain('does not exist')
             ->assertFailed();
 
         $this->app['config']->set('api.error_code_constants', []);
 
-        $this->artisan('api:error-codes:generate', ['--class' => 'invalid class'])
+        $this->artisan('api:error-code-generate', ['--class' => 'invalid class'])
             ->expectsOutputToContain('Invalid class name')
             ->assertFailed();
     }

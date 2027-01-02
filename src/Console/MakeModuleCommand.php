@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  */
 class MakeModuleCommand extends Command
 {
-    protected $signature = 'api:module:make
+    protected $signature = 'api:make-module
                             {name : Module name in StudlyCase, e.g. Order}
                             {start : First error code of the module segment}
                             {count=1000 : Number of error codes in the module segment}
@@ -76,7 +76,7 @@ class MakeModuleCommand extends Command
         $this->line("Error-code segment: [{$start}, {$end}]");
         $this->line("Translation namespace: {$slug} (keys like {$slug}::errors.*)");
         $this->line("Error-code constants interface: {$namespace}\\Error\\{$name}ErrorCode");
-        $this->line('Next: add the package to your composer repositories and require it, then run php artisan api:error-codes:generate.');
+        $this->line('Next: add the package to your composer repositories and require it, then run php artisan api:error-code-generate.');
 
         return self::SUCCESS;
     }
@@ -250,6 +250,6 @@ PHP;
     {
         $prefix = strtoupper($slug);
 
-        return "# {$package}\n\n{$name} module for `biin2013/laravel-api`.\n\nInstall via Composer; the service provider is auto-discovered.\n\n## Error codes\n\nConstants live in `{$namespace}\\Error\\{$name}ErrorCode` and are registered into the\n`ErrorCodeRegistry` automatically. In the host application, run:\n\n```bash\nphp artisan api:error-codes:generate\n```\n\nto add this interface to `App\\Support\\ErrorCode` for IDE autocompletion, then use\n`ErrorCode::{$prefix}_OPERATION_FAILED`.\n\n## Translations\n\nModule error messages use the `{$slug}::errors.*` namespace and follow the application locale automatically. Override them with:\n\n```bash\nphp artisan vendor:publish --tag={$slug}-translations\n```\n\nThen edit `lang/vendor/{$slug}/{locale}/errors.php`.\n";
+        return "# {$package}\n\n{$name} module for `biin2013/laravel-api`.\n\nInstall via Composer; the service provider is auto-discovered.\n\n## Error codes\n\nConstants live in `{$namespace}\\Error\\{$name}ErrorCode` and are registered into the\n`ErrorCodeRegistry` automatically. In the host application, run:\n\n```bash\nphp artisan api:error-code-generate\n```\n\nto add this interface to `App\\Support\\ErrorCode` for IDE autocompletion, then use\n`ErrorCode::{$prefix}_OPERATION_FAILED`.\n\n## Translations\n\nModule error messages use the `{$slug}::errors.*` namespace and follow the application locale automatically. Override them with:\n\n```bash\nphp artisan vendor:publish --tag={$slug}-translations\n```\n\nThen edit `lang/vendor/{$slug}/{locale}/errors.php`.\n";
     }
 }

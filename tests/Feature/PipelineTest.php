@@ -40,6 +40,6 @@ class PipelineTest extends TestCase
 
     public function test_console_commands_are_registered(): void
     {
-        $this->artisan('api:error-codes')->assertSuccessful();
+        $this->artisan('api:error-code-list')->assertSuccessful();
     }
 }

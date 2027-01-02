@@ -27,7 +27,7 @@ class MakeServiceCommandTest extends TestCase
 
     public function test_scaffolds_service_dto_validator_and_tests(): void
     {
-        $this->artisan('api:service:make', ['name' => 'PlaceOrder'])
+        $this->artisan('api:make-service', ['name' => 'PlaceOrder'])
             ->assertSuccessful()
             ->expectsOutputToContain('Service [PlaceOrder] created.');
 
@@ -62,7 +62,7 @@ class MakeServiceCommandTest extends TestCase
 
     public function test_nested_name_derives_namespace_dto_and_validator(): void
     {
-        $this->artisan('api:service:make', ['name' => 'Order\\PlaceOrder'])
+        $this->artisan('api:make-service', ['name' => 'Order\\PlaceOrder'])
             ->assertSuccessful();
 
         $service = file_get_contents($this->tmp . '/app/app/Services/Order/PlaceOrder.php');
@@ -85,20 +85,20 @@ class MakeServiceCommandTest extends TestCase
 
     public function test_rejects_empty_name(): void
     {
-        $this->artisan('api:service:make', ['name' => ''])
+        $this->artisan('api:make-service', ['name' => ''])
             ->expectsOutputToContain('service name must not be empty')
             ->assertFailed();
     }
 
     public function test_force_is_required_to_overwrite(): void
     {
-        $this->artisan('api:service:make', ['name' => 'PlaceOrder'])->assertSuccessful();
+        $this->artisan('api:make-service', ['name' => 'PlaceOrder'])->assertSuccessful();
 
-        $this->artisan('api:service:make', ['name' => 'PlaceOrder'])
+        $this->artisan('api:make-service', ['name' => 'PlaceOrder'])
             ->expectsOutputToContain('already exist')
             ->assertFailed();
 
-        $this->artisan('api:service:make', ['name' => 'PlaceOrder', '--force' => true])
+        $this->artisan('api:make-service', ['name' => 'PlaceOrder', '--force' => true])
             ->assertSuccessful();
     }
 
@@ -107,7 +107,7 @@ class MakeServiceCommandTest extends TestCase
         mkdir($this->tmp . '/app/app/Validators', 0777, true);
         file_put_contents($this->tmp . '/app/app/Validators/PlaceOrderValidator.php', '<?php');
 
-        $this->artisan('api:service:make', ['name' => 'PlaceOrder'])
+        $this->artisan('api:make-service', ['name' => 'PlaceOrder'])
             ->expectsOutputToContain('already exist')
             ->assertFailed();
     }
